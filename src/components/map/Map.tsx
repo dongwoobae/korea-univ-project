@@ -1101,12 +1101,19 @@ export default function Map() {
           isMobile && (openPanel !== null || Boolean(selectedBuilding))
         }
       >
-        <Image
-          src="/kuis-logo.png"
-          alt="고려대학교 지속가능원"
-          width={510}
-          height={84}
-        />
+        <a
+          className="ku-attribution-logo"
+          href="https://sustainability.korea.ac.kr/main/main.html"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Image
+            src="/kuis-logo.png"
+            alt="고려대학교 지속가능원"
+            width={510}
+            height={84}
+          />
+        </a>
         <span className="ku-attribution-separator" aria-hidden="true" />
         <span>
           ©{" "}

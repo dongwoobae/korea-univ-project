@@ -126,7 +126,9 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     expect(browseBox!.y + browseBox!.height).toBeLessThanOrEqual(
       attributionBox!.y,
     );
-    const providerLinks = page.locator(".ku-attribution a");
+    const providerLinks = page.locator(
+      ".ku-attribution a:not(.ku-attribution-logo)",
+    );
     await expect(providerLinks).toHaveText([
       "OpenStreetMap",
       "CARTO",
@@ -1003,4 +1005,45 @@ test.describe("공개 지도 — 경사도 범례 (모바일)", () => {
     await page.getByText("중앙도서관", { exact: true }).last().click();
     await expect(legend).toBeHidden();
   });
+});
+
+const SUSTAINABILITY_URL = "https://sustainability.korea.ac.kr/main/main.html";
+
+test.describe("공개 지도 — 지속가능원 로고 링크", () => {
+  for (const { name, viewport, hasTouch } of [
+    { name: "PC", viewport: { width: 1280, height: 720 }, hasTouch: false },
+    { name: "모바일", viewport: { width: 360, height: 780 }, hasTouch: true },
+  ]) {
+    test.describe(name, () => {
+      test.use({ viewport, hasTouch });
+
+      test("로고를 누르면 지속가능원 홈페이지가 새 창으로 뜬다", async ({
+        page,
+      }) => {
+        await installMockBackend(page);
+        // 새 창은 page.route가 닿지 않는다. 실제 사이트에 나가지 않게 컨텍스트에서 대신 답한다
+        await page
+          .context()
+          .route("https://sustainability.korea.ac.kr/**", (route) =>
+            route.fulfill({ contentType: "text/html", body: "<html></html>" }),
+          );
+        await page.goto("/");
+        const mapUrl = page.url();
+
+        const logo = page
+          .locator(".ku-attribution")
+          .getByRole("link", { name: "고려대학교 지속가능원" });
+        await expect(logo).toHaveAttribute("href", SUSTAINABILITY_URL);
+        await expect(logo).toHaveAttribute("target", "_blank");
+        await expect(logo).toHaveAttribute("rel", "noopener noreferrer");
+
+        const [popup] = await Promise.all([
+          page.waitForEvent("popup"),
+          hasTouch ? logo.tap() : logo.click(),
+        ]);
+        await expect(popup).toHaveURL(SUSTAINABILITY_URL);
+        expect(page.url()).toBe(mapUrl);
+      });
+    });
+  }
 });

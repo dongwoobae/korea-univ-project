@@ -973,8 +973,12 @@
   box-shadow: var(--ku-shadow-raised);
   font-size: 12px;
 }
-.ku-attribution img {
+/* 링크가 줄 폭으로 늘어나지 않게 로고 크기에 맞추고, flex로 그림 아래 글줄 틈을 없앤다 */
+.ku-attribution-logo {
+  display: flex;
   align-self: center;
+}
+.ku-attribution img {
   width: auto;
   height: 30px;
 }
