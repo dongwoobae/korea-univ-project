@@ -939,6 +939,13 @@ export default function Map() {
     setActiveTypes((previous) => ({ ...previous, [code]: !previous[code] }));
   }
 
+  function setAllFacilityTypes(active: boolean) {
+    cancelPopupRequest();
+    setActiveTypes(
+      Object.fromEntries(facilityTypes.map(({ code }) => [code, active])),
+    );
+  }
+
   const { layout, openPanel } = menu;
   useMapEscape(() => {
     if (openPanel) menu.closeAndRestoreFocus();
@@ -989,6 +996,7 @@ export default function Map() {
       facilityTypes={facilityTypes}
       activeTypes={activeTypes}
       onToggleType={toggleFacilityType}
+      onSetAllTypes={setAllFacilityTypes}
       activeCampuses={activeCampuses}
       setActiveCampuses={setActiveCampuses}
       sections={filterSections}

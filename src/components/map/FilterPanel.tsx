@@ -64,11 +64,35 @@ function campusLabel(item: CampusItem, lang: LangCode) {
   return item.label;
 }
 
+/** 칸의 버튼을 모두 켠다. 이미 모두 켜져 있으면 모두 끈다 */
+function AllChip({
+  section,
+  active,
+  onChange,
+}: {
+  section: string;
+  active: boolean;
+  onChange: (active: boolean) => void;
+}) {
+  const { t } = useLanguage();
+  return (
+    <Chip
+      active={active}
+      color="var(--ku-primary)"
+      ariaLabel={`${section} ${t("filterAll")}`}
+      onClick={() => onChange(!active)}
+    >
+      {t("filterAll")}
+    </Chip>
+  );
+}
+
 /** 필터 절. 바깥 카드(펼침)나 메뉴 패널(접힌 줄·모바일)은 `Map`이 씌운다 */
 export default function FilterPanel({
   facilityTypes,
   activeTypes,
   onToggleType,
+  onSetAllTypes,
   activeCampuses,
   setActiveCampuses,
   sections,
@@ -78,6 +102,7 @@ export default function FilterPanel({
   facilityTypes: FilterFacilityType[];
   activeTypes: Record<string, boolean>;
   onToggleType: (code: string) => void;
+  onSetAllTypes: (active: boolean) => void;
   activeCampuses: CampusFlags;
   setActiveCampuses: Dispatch<SetStateAction<CampusFlags>>;
   sections: FilterSections;
@@ -117,6 +142,11 @@ export default function FilterPanel({
         )}
         {facilitySectionOpen && facilityTypes.length > 0 && (
           <div className="ku-chip-group">
+            <AllChip
+              section={t("facilitySection")}
+              active={facilityTypes.every((item) => activeTypes[item.code])}
+              onChange={onSetAllTypes}
+            />
             {facilityTypes.map((item) => (
               <FacilityChip
                 key={item.code}
@@ -152,6 +182,18 @@ export default function FilterPanel({
         </button>
         {campusSectionOpen && (
           <div className="ku-chip-group">
+            <AllChip
+              section={t("campusTitle")}
+              active={CAMPUS_LIST.every((item) => activeCampuses[item.campus])}
+              onChange={(active) =>
+                setActiveCampuses({
+                  인문사회계: active,
+                  자연계: active,
+                  녹지캠퍼스: active,
+                  의료원: active,
+                })
+              }
+            />
             {CAMPUS_LIST.map((item) => {
               const active = activeCampuses[item.campus] ?? false;
               const itemColor = campusColor[item.campus];
