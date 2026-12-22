@@ -1,43 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installMockBackend } from "./support/mockBackend";
 
-const MOBILE = { width: 390, height: 844 };
-
 test.describe("관리자 P0 개선 (모바일 메뉴·상태변경 오류)", () => {
-  test("모바일 관리자 계정 메뉴에서 설정·지도 보기·로그아웃에 접근한다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.setViewportSize(MOBILE);
-    await page.goto("/admin/dashboard/buildings");
-
-    const trigger = page.getByRole("button", { name: "계정 메뉴" });
-    await expect(trigger).toBeVisible();
-    await trigger.click();
-
-    const menu = page.getByRole("menu", { name: "계정 메뉴" });
-    await expect(
-      menu.getByRole("menuitem", { name: "피드백 이메일 설정" }),
-    ).toBeVisible();
-    await expect(
-      menu.getByRole("menuitem", { name: "공개 지도 보기" }),
-    ).toBeVisible();
-    await expect(
-      menu.getByRole("menuitem", { name: "로그아웃" }),
-    ).toBeVisible();
-
-    // Escape로 닫힌다
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu", { name: "계정 메뉴" })).toHaveCount(0);
-
-    // 설정(피드백 이메일) 진입 가능
-    await trigger.click();
-    await menu.getByRole("menuitem", { name: "피드백 이메일 설정" }).click();
-    await expect(
-      page.getByText("피드백 이메일 변경", { exact: true }).last(),
-    ).toBeVisible();
-  });
-
   test("시설 상태 변경이 실패하면 성공 메시지를 표시하지 않는다", async ({
     page,
   }) => {

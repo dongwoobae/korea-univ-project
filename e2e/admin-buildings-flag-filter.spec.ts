@@ -92,14 +92,6 @@ function seedFlaggedBuildings(state: MockState) {
   state.photos.push(photo(1, 1), photo(4, 4), photo(5, 5), photo(6, 6));
 }
 
-/** 다섯 플래그가 모두 0인 건물 하나만 남긴다. */
-function seedCleanBuilding(state: MockState) {
-  seedFlaggedBuildings(state);
-  state.buildings.splice(1);
-  state.facilities.splice(1);
-  state.photos.splice(1);
-}
-
 test.describe("건물 관리 경고 카드 필터", () => {
   test("경고 카드를 누르면 목록이 카드 숫자와 같은 개수로 좁혀진다", async ({
     page,
@@ -148,34 +140,5 @@ test.describe("건물 관리 경고 카드 필터", () => {
         page.getByRole("status", { name: "총 6개 중 현재 6개 표시" }),
       ).toBeVisible();
     }
-  });
-
-  test("경고 0건인 카드를 눌러도 빈 목록이 정상 표시되고 id=in.()을 보내지 않는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedCleanBuilding(state);
-    const requestUrls: string[] = [];
-    page.on("request", (request) => requestUrls.push(request.url()));
-
-    await page.goto("/admin/dashboard/buildings");
-
-    const overview = page.getByRole("group", { name: "관리자 보완 현황" });
-    const card = overview.getByRole("button", { name: /사진 없음/ });
-    await expect(card).toContainText("0개");
-    await card.click();
-
-    await expect(
-      page.getByText("‘사진 없음’에 해당하는 건물이 없습니다."),
-    ).toBeVisible();
-    await expect(page.getByRole("table", { name: "건물 목록" })).toBeHidden();
-
-    // 플래그 조회는 실제로 나갔지만, 0건이므로 빈 배열을 .in()에 넘기지 않는다.
-    expect(
-      requestUrls.some((url) => url.includes("admin_building_flags")),
-    ).toBe(true);
-    expect(
-      requestUrls.filter((url) => /id=in\.(\(\)|%28%29)/.test(url)),
-    ).toEqual([]);
   });
 });

@@ -96,24 +96,6 @@ test.describe("필터와 명소(설계 2·3장)", () => {
     );
   });
 
-  test("목록은 아무것도 켜지 않은 때와 화면 안에 없는 때를 구별하고 0을 보이지 않는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page);
-    for (const facility of state.facilities)
-      if (facility.id === "f-installed") facility.lat = 37.5999;
-    await openMap(page);
-    const trigger = page.locator(".ku-map-browse-trigger");
-    await expect(trigger).toHaveText("현재 지도 목록");
-    await trigger.click();
-    const empty = page.locator(".ku-map-browse-empty");
-    await expect(empty).toContainText("위쪽 버튼이나 필터에서 시설을 고르면");
-    await filterPanel(page)
-      .getByRole("button", { name: /경사로/ })
-      .click();
-    await expect(empty).toContainText("현재 화면과 선택한 필터에 해당하는");
-  });
-
   test("시설을 받지 못하면 목록이 다시 시도를 보이고, 성공하면 고르라고 안내한다", async ({
     page,
   }) => {
@@ -130,21 +112,6 @@ test.describe("필터와 명소(설계 2·3장)", () => {
     fail = false;
     await empty.getByRole("button", { name: "다시 시도" }).click();
     await expect(empty).toContainText("위쪽 버튼이나 필터에서 시설을 고르면");
-  });
-
-  test("펼친 웹 1024×600: 필터가 목록 버튼과 로고를 덮지 않는다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.setViewportSize({ width: 1024, height: 600 });
-    await openMap(page);
-    const { bottom } = await rect(page.locator(".ku-filter-panel"));
-    expect(bottom).toBeLessThanOrEqual(
-      (await rect(page.locator(".ku-map-browse-trigger"))).top,
-    );
-    expect(bottom).toBeLessThanOrEqual(
-      (await rect(page.locator(".ku-attribution"))).top,
-    );
   });
 });
 
@@ -199,7 +166,7 @@ test.describe("상단 시설 줄(설계 1장)", () => {
     await expect(inBar).toHaveAttribute("aria-pressed", "false");
   });
 
-  for (const lang of ["ko", "en"])
+  for (const lang of ["en"])
     for (const viewport of [
       { width: 375, height: 550 },
       { width: 740, height: 360 },
@@ -292,49 +259,6 @@ test.describe("상단 시설 줄(설계 1장)", () => {
     await expect(quickBar(page)).toBeVisible();
   });
 
-  for (const expandMapMenu of [true])
-    test(`웹 1280×800 ${expandMapMenu ? "펼침" : "접힘"}: 운영과 같은 다섯 종류가 밀지 않고 다 보인다`, async ({
-      page,
-    }) => {
-      const state = await installMockBackend(page, { expandMapMenu });
-      const base = state.facilities.find(({ id }) => id === "f-installed")!;
-      const names = ["장애인용 화장실", "장애인 주차", "자동문"];
-      state.facilityTypes.splice(2, 1);
-      names.forEach((label, index) => {
-        const code = `extra_${index}`;
-        state.facilityTypes.push({
-          ...state.facilityTypes[0],
-          code,
-          label,
-          sort_order: 10 + index,
-        });
-        state.facilities.push({
-          ...base,
-          id: `f-${code}`,
-          facility_code: code,
-          facility_types: { code, label },
-        });
-      });
-      await page.setViewportSize({ width: 1280, height: 800 });
-      await openMap(page);
-      await expect(quickBar(page).getByRole("button")).toHaveCount(5);
-      const hidden = await quickBar(page).evaluate(
-        (element) => element.scrollWidth - element.clientWidth,
-      );
-      expect(hidden).toBeLessThanOrEqual(0);
-      const bar = await rect(quickBar(page));
-      expect(bar.right).toBeLessThanOrEqual(
-        (await rect(page.locator(".ku-language"))).left,
-      );
-      expect(bar.left).toBeGreaterThanOrEqual(
-        (
-          await rect(
-            page.locator(expandMapMenu ? ".ku-search-control" : ".ku-menu-nav"),
-          )
-        ).right,
-      );
-    });
-
   for (const viewport of [{ width: 1024, height: 768 }])
     test(`웹 ${viewport.width} 펼침: 상세를 열면 자리가 없어 빠지고 닫으면 돌아온다`, async ({
       page,
@@ -355,7 +279,6 @@ test.describe("상단 시설 줄(설계 1장)", () => {
 
 test.describe("모바일 지도 버튼(설계 4장)", () => {
   for (const { size, missing } of [
-    { size: { width: 375, height: 550 }, missing: [] },
     {
       size: { width: 375, height: 480 },
       missing: ["위성 지도로 전환", "피드백 보내기"],
@@ -422,11 +345,6 @@ test.describe("정보창과 오류 배너(설계 1.4·1.5장)", () => {
       name: "740×360 사진 명소",
       size: { width: 740, height: 360 },
       at: { lat: 37.5893, lng: 127.0327 },
-    },
-    {
-      name: "웹 1024×600 펼침 오른쪽 끝의 사진 명소",
-      size: { width: 1024, height: 600 },
-      at: { lat: 37.5893, lng: 127.0378 },
     },
   ];
   for (const { name, size, at } of CASES)

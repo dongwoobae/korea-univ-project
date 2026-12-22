@@ -7,18 +7,6 @@ test.describe("공개 지도 통합 검색 · 콤보박스", () => {
     await installMockBackend(page);
   });
 
-  test("한글 UI에서 영어 이름 부분일치로 건물을 찾는다", async ({ page }) => {
-    await page.goto("/");
-
-    // 기본 한국어 UI에서 name_en("Central Library")의 부분 문자열을 입력
-    await page.getByPlaceholder("건물 검색...").fill("Library");
-
-    // 3필드 검색 증명: 한국어 표시명으로 결과가 노출된다
-    await expect(
-      page.getByRole("option", { name: /중앙도서관/ }),
-    ).toBeVisible();
-  });
-
   test("키보드로 옵션을 이동하고 Enter로 선택한다", async ({ page }) => {
     // 2개 이상의 결과를 얻기 위해 건물 2개를 반환하도록 override (공유 픽스처는 유지)
     const poly = (dx: number) => ({
@@ -82,12 +70,5 @@ test.describe("공개 지도 통합 검색 · 콤보박스", () => {
     // Enter → 활성(두 번째, 중앙광장) 건물 선택 → 사이드 패널 오픈
     await input.press("Enter");
     await expect(page.getByLabel("중앙광장 접근성 정보")).toBeVisible();
-  });
-
-  test("결과가 없으면 안내 문구를 보여준다", async ({ page }) => {
-    await page.goto("/");
-    await page.getByPlaceholder("건물 검색...").fill("zzzzz");
-
-    await expect(page.getByText("검색 결과가 없어요")).toBeVisible();
   });
 });

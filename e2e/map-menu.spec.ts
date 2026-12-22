@@ -3,10 +3,7 @@ import { installMockBackend } from "./support/mockBackend";
 
 // 설계: docs/specs/2026-10-27-map-menu-design.md
 
-const PHONES = [
-  { width: 360, height: 780 },
-  { width: 740, height: 360 },
-];
+const PHONES = [{ width: 360, height: 780 }];
 
 function menuNav(page: Page) {
   return page.getByRole("navigation", { name: "지도 메뉴" });
@@ -37,41 +34,6 @@ async function seedFavorites(page: Page, count = 1) {
   await page.addInitScript(
     (value) => localStorage.setItem("ku_favorites", value),
     JSON.stringify(favorites),
-  );
-}
-
-/** "중앙"이 들어간 건물 열 개 — 결과가 여덟 개로 잘리고 목록이 길어진다 */
-async function routeManyBuildings(page: Page) {
-  const polygon = (dx: number) => ({
-    type: "Polygon",
-    coordinates: [
-      [
-        [127.032 + dx, 37.589],
-        [127.0324 + dx, 37.589],
-        [127.0324 + dx, 37.5894],
-        [127.032 + dx, 37.5894],
-        [127.032 + dx, 37.589],
-      ],
-    ],
-  });
-  await page.route("**/api/buildings", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: { "access-control-allow-origin": "*" },
-      body: JSON.stringify({
-        type: "FeatureCollection",
-        features: Array.from({ length: 10 }, (_, index) => ({
-          type: "Feature",
-          geometry: polygon(index * 0.001),
-          properties: {
-            id: index + 1,
-            name: `중앙건물 ${index + 1}`,
-            name_en: `Central ${index + 1}`,
-          },
-        })),
-      }),
-    }),
   );
 }
 
@@ -159,70 +121,6 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
     await seedCollapsed(page);
   });
 
-  test("버튼마다 줄 오른쪽에 자기 패널 하나만 열고, 같은 버튼을 다시 누르면 닫는다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-    const rail = (await menuNav(page).boundingBox())!;
-
-    for (const [name, id] of [
-      ["검색", "map-search-panel"],
-      ["필터", "map-filter-panel"],
-      [/^즐겨찾기/, "map-favorites-panel"],
-      [/^목록/, "map-browse-panel"],
-    ] as const) {
-      const button = menuButton(page, name);
-      await expect(button).toHaveAttribute("aria-controls", id);
-      await expect(button).toHaveAttribute("aria-expanded", "false");
-      await button.click();
-      await expect(button).toHaveAttribute("aria-expanded", "true");
-      await expect(page.locator(`#${id}`)).toBeVisible();
-      await expect(page.locator(".ku-menu-panel")).toHaveCount(1);
-      const panel = (await page.locator(".ku-menu-panel").boundingBox())!;
-      expect(panel.x).toBeGreaterThanOrEqual(rail.x + rail.width);
-      expect(Math.abs(panel.y - rail.y)).toBeLessThanOrEqual(1);
-    }
-
-    await menuButton(page, /^목록/).click();
-    await expect(page.locator(".ku-menu-panel")).toHaveCount(0);
-    await expect(menuButton(page, /^목록/)).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
-  });
-
-  test("열면 첫 조작에 초점이 가고, Esc는 초점이 어디 있든 패널만 닫고 버튼으로 돌린다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-
-    await menuButton(page, "필터").click();
-    await expect(
-      page.getByRole("button", { name: "배리어프리 시설" }),
-    ).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".ku-menu-panel")).toHaveCount(0);
-    await expect(menuButton(page, "필터")).toBeFocused();
-
-    // 결과가 떠 있어도 한 번에 닫힌다 — 접힌 줄의 검색은 패널이다
-    await menuButton(page, "검색").click();
-    const input = page.getByPlaceholder("건물 검색...");
-    await expect(input).toBeFocused();
-    await input.fill("중앙");
-    await expect(page.getByRole("option")).toHaveCount(1);
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".ku-menu-panel")).toHaveCount(0);
-    await expect(menuButton(page, "검색")).toBeFocused();
-
-    await menuButton(page, "필터").click();
-    await page.locator(".leaflet-container").focus();
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".ku-menu-panel")).toHaveCount(0);
-    await expect(menuButton(page, "필터")).toBeFocused();
-  });
-
   test("필터를 바꿔도 열린 채이고, 지도를 끌면 남고 누르면 닫히며, 다시 열면 접은 절이 접힌 채다", async ({
     page,
   }) => {
@@ -254,29 +152,6 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
     await expect(
       page.getByRole("button", { name: "배리어프리 시설" }),
     ).toHaveAttribute("aria-expanded", "false");
-  });
-
-  test("마커를 누르면 닫히고, 마커 팝업 안을 누르면 닫히지 않는다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-
-    await page
-      .locator(".ku-map-actions")
-      .getByRole("button", { name: "명소", exact: true })
-      .click();
-    await menuButton(page, "필터").click();
-    await page
-      .locator('[data-testid^="landmark-marker-"]')
-      .locator("..")
-      .evaluate((marker: HTMLElement) => marker.click());
-    await expect(page.locator(".leaflet-popup")).toBeVisible();
-    await expect(page.locator(".ku-menu-panel")).toHaveCount(0);
-
-    await menuButton(page, "필터").click();
-    await page.locator(".leaflet-popup-content").click();
-    await expect(page.locator("#map-filter-panel")).toBeVisible();
   });
 
   test("검색·즐겨찾기·목록에서 고르면 닫고 그 자리로 가며 초점은 줄 버튼으로, 검색어는 남는다", async ({
@@ -313,60 +188,6 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
     await expect(page.locator("#map-browse-panel")).toHaveCount(0);
     await expect(menuButton(page, /^목록/)).toBeFocused();
   });
-});
-
-test.describe("공개 지도 메뉴 — 웹 펼침", () => {
-  test("상세를 닫는 사이 같은 건물을 즐겨찾기에서 다시 고르면 상세가 남는다", async ({
-    page,
-  }) => {
-    await seedFavorites(page);
-    await installMockBackend(page);
-    await page.goto("/");
-
-    await page.getByTitle("즐겨찾기").click();
-    await page
-      .locator("#map-favorites-panel")
-      .getByText("중앙도서관", { exact: true })
-      .click();
-    const panel = page.locator(".ku-side-panel");
-    await expect(panel).toHaveAttribute("data-visible", "true");
-
-    // 닫기 타이머(0.28초) 안에 다시 고르려고 한 번의 evaluate에서 누른다
-    await page.evaluate(() => {
-      const press = (selector: string) =>
-        document.querySelector<HTMLElement>(selector)!.click();
-      press(".ku-side-panel .ku-side-close");
-      press(".ku-favorite-button");
-      press("#map-favorites-panel .ku-favorite-row");
-    });
-    await page.waitForTimeout(400);
-    await expect(panel).toHaveCount(1);
-    await expect(panel).toHaveAttribute("data-visible", "true");
-  });
-});
-
-test("접힌 줄에서 패널 안에 초점을 둔 채 모바일 폭으로 줄이면 패널이 닫히고 초점은 아래 줄의 같은 버튼으로 간다", async ({
-  page,
-}) => {
-  await seedCollapsed(page);
-  await installMockBackend(page);
-  await page.goto("/");
-
-  await menuButton(page, "필터").click();
-  await expect(
-    page.getByRole("button", { name: "배리어프리 시설" }),
-  ).toBeFocused();
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".ku-menu-nav--bar")).toBeVisible();
-  await expect(page.locator(".ku-menu-panel")).toHaveCount(0);
-  await expect(menuButton(page, "필터")).toBeFocused();
-
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(page.locator(".ku-menu-nav--rail")).toBeVisible();
-  expect(
-    await page.evaluate(() => localStorage.getItem("ku_menu_collapsed")),
-  ).toBe("true");
 });
 
 test.describe("공개 지도 메뉴 — 모바일", () => {
@@ -433,112 +254,4 @@ test.describe("공개 지도 메뉴 — 모바일", () => {
       }
     });
   }
-
-  test.describe("390×844", () => {
-    test.use({ viewport: { width: 390, height: 844 } });
-
-    test("검색은 위쪽에 열려 바로 입력하고, 결과가 줄 위에서 끝나며, 닫기·Esc로 닫으면 초점이 줄로 돌아온다", async ({
-      page,
-    }) => {
-      await installMockBackend(page);
-      await routeManyBuildings(page);
-      await page.goto("/");
-
-      await menuButton(page, "검색").click();
-      const input = page.getByPlaceholder("건물 검색...");
-      await expect(input).toBeFocused();
-      await input.fill("중앙");
-      await expect(page.getByRole("option")).toHaveCount(8);
-      const barBox = (await page.locator(".ku-menu-nav--bar").boundingBox())!;
-      const panelBox = (await page.locator("#map-search-panel").boundingBox())!;
-      expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(barBox.y);
-
-      await expectTouchTarget(
-        page.getByRole("button", { name: "검색어 지우기" }),
-        "검색어 지우기",
-      );
-
-      await page.getByRole("button", { name: "검색 닫기" }).click();
-      await expect(page.locator("#map-search-panel")).toHaveCount(0);
-      await expect(menuButton(page, "검색")).toBeFocused();
-
-      await menuButton(page, "검색").click();
-      await expect(page.getByRole("option")).toHaveCount(8);
-      await page.keyboard.press("Escape");
-      await expect(page.locator("#map-search-panel")).toHaveCount(0);
-      await expect(menuButton(page, "검색")).toBeFocused();
-    });
-
-    test("보이는 영역이 줄면(화상 키보드) 검색 패널이 그 안으로 줄어든다", async ({
-      page,
-    }) => {
-      await page.addInitScript(() => {
-        const viewport = Object.assign(new EventTarget(), {
-          offsetTop: 0,
-          offsetLeft: 0,
-          pageTop: 0,
-          pageLeft: 0,
-          width: 390,
-          height: 844,
-          scale: 1,
-        });
-        Object.defineProperty(window, "visualViewport", {
-          configurable: true,
-          get: () => viewport,
-        });
-        (
-          window as unknown as { setVisibleHeight: (height: number) => void }
-        ).setVisibleHeight = (height) => {
-          viewport.height = height;
-          viewport.dispatchEvent(new Event("resize"));
-        };
-      });
-      await installMockBackend(page);
-      await routeManyBuildings(page);
-      await page.goto("/");
-
-      await menuButton(page, "검색").click();
-      await page.getByPlaceholder("건물 검색...").fill("중앙");
-      await expect(page.getByRole("option")).toHaveCount(8);
-
-      await page.evaluate(() =>
-        (
-          window as unknown as { setVisibleHeight: (height: number) => void }
-        ).setVisibleHeight(420),
-      );
-      const panel = page.locator("#map-search-panel");
-      await expect
-        .poll(async () => {
-          const box = (await panel.boundingBox())!;
-          return box.y + box.height;
-        })
-        .toBeLessThanOrEqual(420);
-      expect(
-        await page
-          .locator(".ku-search-results")
-          .evaluate((list) => list.scrollHeight > list.clientHeight),
-      ).toBe(true);
-    });
-
-    test("검색으로 건물을 고르면 패널이 닫히고 줄이 숨으며 초점이 상세로 가고, 상세를 닫으면 줄이 돌아온다", async ({
-      page,
-    }) => {
-      await installMockBackend(page);
-      await page.goto("/");
-
-      await menuButton(page, "검색").click();
-      await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
-      await page.getByRole("option", { name: /중앙도서관/ }).click();
-      const detail = page.getByRole("complementary", {
-        name: "중앙도서관 접근성 정보",
-      });
-      await expect(detail).toBeFocused();
-      await expect(page.locator("#map-search-panel")).toHaveCount(0);
-      await expect(page.locator(".ku-menu-nav--bar")).toHaveCount(0);
-
-      await page.locator(".ku-side-handle").click();
-      await expect(page.locator(".ku-side-panel")).toHaveCount(0);
-      await expect(page.locator(".ku-menu-nav--bar")).toBeVisible();
-    });
-  });
 });

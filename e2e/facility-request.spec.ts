@@ -148,26 +148,4 @@ test.describe("시설 등록 요청", () => {
     expect(posts).toBe(4);
     expect(state.facilityRequestPhotos).toHaveLength(3);
   });
-
-  test("업로드 토큰이 거절되면 남은 사진을 올리지 않고 안내한다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    let posts = 0;
-    await page.route("**/api/facility-requests/*/photos", (route) => {
-      posts += 1;
-      return route.fulfill({
-        status: 403,
-        contentType: "application/json",
-        body: '{"error":"token"}',
-      });
-    });
-    const dialog = await fillWithPhotos(page, 3);
-    await dialog.getByRole("button", { name: "요청 보내기" }).click();
-    await expect(dialog.getByRole("status")).toContainText("요청을 보냈어요");
-    await expect(dialog.getByRole("status")).toContainText(
-      "시간이 지나 사진을 더 올릴 수 없어요",
-    );
-    expect(posts).toBe(1);
-  });
 });

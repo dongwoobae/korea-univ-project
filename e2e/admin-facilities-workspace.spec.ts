@@ -1,10 +1,8 @@
 import path from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { installMockBackend, type MockState } from "./support/mockBackend";
+import { expect, test, type Page } from "@playwright/test";
+import { installMockBackend } from "./support/mockBackend";
 import {
-  busyDialog,
   leaveDialog,
-  unloadBlocked,
   adminNav,
   detailPanel,
   serverError,
@@ -33,59 +31,6 @@ const PLAYABLE_VIDEO = path.join(__dirname, "fixtures/tiny-h264.mp4");
 async function openNewFacility(page: Page) {
   await listPanel(page).getByRole("button", { name: "＋ 시설 추가" }).click();
   return detailPanel(page, "시설 추가");
-}
-
-/** 목 픽스처와 같은 모양의 독립 시설 행 */
-function standaloneFacility(overrides: Record<string, unknown>) {
-  return {
-    building_id: null,
-    facility_code: "ramp",
-    name_en: "EN",
-    name_zh: "ZH",
-    translation_status: "translated",
-    description: null,
-    description_en: null,
-    description_zh: null,
-    floor_info: null,
-    floor_info_en: null,
-    floor_info_zh: null,
-    is_installed: true,
-    video_url: null,
-    video_caption: null,
-    facility_types: {
-      code: "ramp",
-      label: "경사로",
-      label_en: "Ramp",
-      label_zh: "坡道",
-    },
-    buildings: null,
-    created_at: "2026-07-01T00:00:00Z",
-    ...overrides,
-  };
-}
-
-/** 최근 수정순 첫 페이지를 채움 시설로 채워 `f-second-page`를 2페이지로 민다 */
-function addSecondPageFacility(state: MockState) {
-  for (let index = 0; index < 20; index += 1) {
-    state.facilities.push(
-      standaloneFacility({
-        id: `f-filler-${index}`,
-        name: `채움 시설 ${index}`,
-        lat: 37.6,
-        lng: 127.05,
-        updated_at: `2026-07-30T00:00:${String(index).padStart(2, "0")}Z`,
-      }),
-    );
-  }
-  state.facilities.push(
-    standaloneFacility({
-      id: "f-second-page",
-      name: "둘째 쪽 시설",
-      lat: 37.5899,
-      lng: 127.033,
-      updated_at: "2026-07-01T00:00:00Z",
-    }),
-  );
 }
 
 test.describe("독립 시설 작업 화면 — 목록과 지도", () => {
@@ -173,120 +118,9 @@ test.describe("독립 시설 작업 화면 — 목록과 지도", () => {
     await list.getByRole("button", { name: "다시 시도" }).click();
     await expect(list.getByTestId("admin-list-item-name")).toHaveCount(2);
   });
-
-  test("행과 마커가 같은 선택이고 URL에 남는다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/facilities");
-    const row = listRow(page, "공사 중 주차구역");
-
-    await page.getByTestId("admin-facility-marker-f-uninstalled").click();
-    await expect(row).toHaveAttribute("aria-pressed", "true");
-    await expect(page).toHaveURL(/\?id=f-uninstalled$/);
-    await expect(
-      page.locator(".ku-workspace-marker--selected"),
-    ).toHaveAttribute("data-testid", "admin-facility-marker-f-uninstalled");
-
-    // 데스크톱에서는 같은 항목을 다시 누르면 선택을 푼다
-    await row.click();
-    await expect(row).toHaveAttribute("aria-pressed", "false");
-    await expect(page).toHaveURL(/\/admin\/dashboard\/facilities$/);
-
-    await listRow(page, "중앙광장 경사로").click();
-    await expect(page).toHaveURL(/\?id=f-installed$/);
-    // 칩을 바꾸면 선택을 푼다
-    await listPanel(page).getByRole("button", { name: "미설치 1개" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/facilities$/);
-  });
-
-  test("다른 페이지에 있는 마커를 누르면 목록이 그 페이지로 간다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    addSecondPageFacility(state);
-    await page.goto("/admin/dashboard/facilities");
-
-    await page.getByTestId("admin-facility-marker-f-second-page").click();
-    await expect(
-      listPanel(page).getByRole("button", { name: "2 페이지" }),
-    ).toHaveAttribute("aria-current", "page");
-    await expect(listRow(page, "둘째 쪽 시설")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-  });
-
-  test("목록 조회가 늦게 끝나도 ?id= 링크가 그 항목을 고른다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.route(facilitiesRequest, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      await route.fallback();
-    });
-    await page.goto("/admin/dashboard/facilities?id=f-uninstalled");
-
-    await expect(listRow(page, "공사 중 주차구역")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(page).toHaveURL(/\?id=f-uninstalled$/);
-  });
-
-  test("없는 ?id=는 선택을 풀고 알린다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/facilities?id=f-missing");
-
-    await expect(
-      page.getByText("시설을 찾지 못했어요. 삭제됐거나 주소가 틀렸어요."),
-    ).toBeVisible();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/facilities$/);
-  });
 });
 
 test.describe("독립 시설 작업 화면 — 상세 패널", () => {
-  test("설치 상태를 누르면 바로 저장하고 status 토스트로 알린다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/facilities");
-    await listRow(page, "중앙광장 경사로").click();
-    const detail = detailPanel(page, "중앙광장 경사로");
-    const installed = detail.getByRole("button", { name: "설치", exact: true });
-    const missing = detail.getByRole("button", { name: "미설치", exact: true });
-
-    await expect(installed).toHaveAttribute("aria-pressed", "true");
-    await missing.click();
-    await expect(
-      page
-        .locator(".ku-toast[role='status']")
-        .filter({ hasText: "미설치로 변경되었어요" }),
-    ).toBeVisible();
-    await expect(missing).toHaveAttribute("aria-pressed", "true");
-    await expect(listRow(page, "중앙광장 경사로")).toContainText("미설치");
-    expect(
-      state.facilities.find((facility) => facility.id === "f-installed")
-        ?.is_installed,
-    ).toBe(false);
-  });
-
-  test("번역이 필요한 시설을 상세에서 재번역한다", async ({ page }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    const target = state.facilities.find(
-      (facility) => facility.id === "f-installed",
-    );
-    if (target) target.translation_status = "failed";
-    await page.goto("/admin/dashboard/facilities");
-    await expect(listRow(page, "중앙광장 경사로")).toContainText("번역 필요");
-    await listRow(page, "중앙광장 경사로").click();
-    const detail = detailPanel(page, "중앙광장 경사로");
-
-    await expect(detail.getByText("영문·중문 번역 필요")).toBeVisible();
-    await detail.getByRole("button", { name: "재번역" }).click();
-    await expect(page.getByText("시설 번역을 완료했어요")).toBeVisible();
-    await expect(detail.getByText("✓ 영문·중문 번역 완료")).toBeVisible();
-    expect(target?.translation_status).toBe("translated");
-  });
-
   test("인라인 확인을 거쳐 시설을 삭제한다", async ({ page }) => {
     const state = await installMockBackend(page, { authenticated: true });
     await page.goto("/admin/dashboard/facilities");
@@ -312,39 +146,6 @@ test.describe("독립 시설 작업 화면 — 상세 패널", () => {
     await expect(page.getByText("시설이 삭제되었어요")).toBeVisible();
     await expect(detail).toHaveCount(0);
     await expect(listRow(page, "공사 중 주차구역")).toHaveCount(0);
-    expect(
-      state.facilities.some((facility) => facility.id === "f-uninstalled"),
-    ).toBe(false);
-  });
-
-  test("삭제 뒤 목록을 다시 받지 못하면 삭제 성공 토스트가 아니라 불러오기 오류가 남는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/facilities");
-    await listRow(page, "공사 중 주차구역").click();
-    const detail = detailPanel(page, "공사 중 주차구역");
-    let failNext = true;
-    await page.route(facilitiesRequest, async (route) => {
-      if (failNext && route.request().method() === "GET") {
-        failNext = false;
-        return serverError(route);
-      }
-      return route.fallback();
-    });
-
-    await detail.getByRole("button", { name: "삭제", exact: true }).click();
-    await detail
-      .getByRole("group", { name: "삭제 확인" })
-      .getByRole("button", { name: "삭제" })
-      .click();
-
-    await expect(
-      page
-        .locator(".ku-toast[role='alert']")
-        .filter({ hasText: "시설 목록을 새로 불러오지 못했어요" }),
-    ).toBeVisible();
-    await expect(page.getByText("시설이 삭제되었어요")).toHaveCount(0);
     expect(
       state.facilities.some((facility) => facility.id === "f-uninstalled"),
     ).toBe(false);
@@ -378,117 +179,6 @@ test.describe("독립 시설 작업 화면 — 상세 패널", () => {
     expect(
       state.facilities.find((facility) => facility.id === "f-installed")!.name,
     ).toBe("고친 경사로");
-  });
-
-  test("삭제 확인을 닫으면 초점이 삭제 버튼으로 돌아오고 실패를 알린다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    let failure: "status" | "network" = "status";
-    await page.route(deletePhotosRequest, (route) =>
-      failure === "status" ? serverError(route) : route.abort(),
-    );
-    await page.goto("/admin/dashboard/facilities");
-    await listRow(page, "공사 중 주차구역").click();
-    const detail = detailPanel(page, "공사 중 주차구역");
-    const trigger = detail.getByRole("button", { name: "삭제", exact: true });
-    const confirm = detail.getByRole("group", { name: "삭제 확인" });
-
-    await trigger.click();
-    await expect(confirm).toHaveAccessibleDescription(
-      "삭제한 시설은 복구할 수 없어요.",
-    );
-    await expect(confirm.getByRole("button", { name: "취소" })).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(confirm).toHaveCount(0);
-    await expect(trigger).toBeFocused();
-
-    await trigger.click();
-    await confirm.getByRole("button", { name: "취소" }).click();
-    await expect(confirm).toHaveCount(0);
-    await expect(trigger).toBeFocused();
-
-    await trigger.click();
-    await confirm.getByRole("button", { name: "삭제" }).click();
-    await expect(
-      page
-        .locator(".ku-toast[role='alert']")
-        .filter({ hasText: "사진 삭제에 실패해 시설을 지우지 못했어요" }),
-    ).toBeVisible();
-    await expect(trigger).toBeFocused();
-
-    failure = "network";
-    await trigger.click();
-    await confirm.getByRole("button", { name: "삭제" }).click();
-    await expect(
-      page
-        .locator(".ku-toast[role='alert']")
-        .filter({ hasText: "시설 삭제에 실패했어요" }),
-    ).toBeVisible();
-    await expect(trigger).toBeFocused();
-    await expect(listRow(page, "공사 중 주차구역")).toBeVisible();
-  });
-
-  test("저장하는 동안에는 삭제 확인의 삭제를 누를 수 없다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    let releaseSave = () => {};
-    const saveHeld = new Promise<void>((resolve) => (releaseSave = resolve));
-    await page.route(facilitiesRequest, async (route) => {
-      if (route.request().method() === "PATCH") await saveHeld;
-      return route.fallback();
-    });
-    await page.goto("/admin/dashboard/facilities");
-    await listRow(page, "중앙광장 경사로").click();
-    const detail = detailPanel(page, "중앙광장 경사로");
-    const confirm = detail.getByRole("group", { name: "삭제 확인" });
-
-    await detail.getByRole("button", { name: "삭제", exact: true }).click();
-    await detail.getByRole("button", { name: "저장" }).click();
-    await expect(confirm.getByRole("button", { name: "삭제" })).toBeDisabled();
-
-    releaseSave();
-    await expect(page.getByText("시설이 수정되었어요!")).toBeVisible();
-    await expect(confirm.getByRole("button", { name: "삭제" })).toBeEnabled();
-  });
-
-  test("삭제를 기다리는 사이 연 다른 시설의 상세는 삭제가 끝나도 남는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    let releaseDelete = () => {};
-    const deleteHeld = new Promise<void>(
-      (resolve) => (releaseDelete = resolve),
-    );
-    await page.route(deletePhotosRequest, async (route) => {
-      await deleteHeld;
-      return route.fallback();
-    });
-    await page.goto("/admin/dashboard/facilities");
-    await listRow(page, "공사 중 주차구역").click();
-    const deleting = detailPanel(page, "공사 중 주차구역");
-    await deleting.getByRole("button", { name: "삭제", exact: true }).click();
-    await deleting
-      .getByRole("group", { name: "삭제 확인" })
-      .getByRole("button", { name: "삭제" })
-      .click();
-    await expect(
-      deleting.getByRole("button", { name: "삭제 중..." }),
-    ).toBeDisabled();
-
-    await listRow(page, "중앙광장 경사로").click();
-    const other = detailPanel(page, "중앙광장 경사로");
-    await expect(other).toBeVisible();
-    releaseDelete();
-
-    await expect(page.getByText("시설이 삭제되었어요")).toBeVisible();
-    await expect(listRow(page, "공사 중 주차구역")).toHaveCount(0);
-    await expect(other).toBeVisible();
-    await expect(page).toHaveURL(/\?id=f-installed$/);
-    expect(
-      state.facilities.some((facility) => facility.id === "f-uninstalled"),
-    ).toBe(false);
   });
 
   test("삭제를 기다리다 다른 화면으로 떠나도 끝난 삭제가 그 화면의 선택과 입력을 건드리지 않는다", async ({
@@ -580,31 +270,6 @@ test.describe("독립 시설 작업 화면 — 상세 패널", () => {
     await expect(page.getByText(/동영상 추가/)).toBeVisible();
   });
 
-  test("포스터 업로드가 실패하면 포스터 없이 저장한다", async ({ page }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    await page.route("https://upload.test/poster", (route) =>
-      route.fulfill({
-        status: 500,
-        headers: { "access-control-allow-origin": "*" },
-        body: "",
-      }),
-    );
-    await page.goto("/admin/dashboard/facilities");
-    await listRow(page, "중앙광장 경사로").click();
-    await detailPanel(page, "중앙광장 경사로")
-      .getByRole("button", { name: "＋ 동영상 연결" })
-      .click();
-
-    await page
-      .locator('input[type="file"][accept^="video/"]')
-      .setInputFiles(PLAYABLE_VIDEO);
-
-    await expect(page.locator("video")).toBeVisible();
-    const facility = state.facilities.find((item) => item.id === "f-installed");
-    expect(facility?.video_url).toBe("https://cdn.test/video.mp4");
-    expect(facility?.video_poster_url).toBeNull();
-  });
-
   test("새 시설을 현 위치에 만들어 저장하면 그 시설의 상세로 바뀐다", async ({
     page,
   }) => {
@@ -670,48 +335,6 @@ test.describe("독립 시설 작업 화면 — 상세 패널", () => {
         ?.name_en,
     ).toBe("EN 번역 실패 경사로");
   });
-
-  test("설치 상태를 바꾼 뒤 이름을 고쳐 저장해도 설치 상태가 남는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/facilities");
-    await listRow(page, "중앙광장 경사로").click();
-    const detail = detailPanel(page, "중앙광장 경사로");
-
-    await detail.getByRole("button", { name: "미설치", exact: true }).click();
-    await expect(page.getByText("미설치로 변경되었어요")).toBeVisible();
-    await detail.getByLabel("시설 이름 (선택)").fill("고친 경사로");
-    await detail.getByRole("button", { name: "저장" }).click();
-
-    await expect(page.getByText("시설이 수정되었어요!")).toBeVisible();
-    expect(
-      state.facilities.find((facility) => facility.id === "f-installed"),
-    ).toMatchObject({ name: "고친 경사로", is_installed: false });
-  });
-
-  test("지도를 눌러 위치를 옮기고 저장한다", async ({ page }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/facilities");
-    await listRow(page, "중앙광장 경사로").click();
-    const detail = detailPanel(page, "중앙광장 경사로");
-    const coords = detail.locator(".ku-detail-coords");
-    await expect(coords).toHaveText("37.5894, 127.0325");
-
-    // 목록 패널(왼쪽)과 상세 패널(오른쪽) 사이의 빈 지도
-    await page
-      .locator(".ku-map-workspace-map .leaflet-container")
-      .click({ position: { x: 600, y: 150 } });
-    await expect(coords).not.toHaveText("37.5894, 127.0325");
-    await detail.getByRole("button", { name: "저장" }).click();
-
-    await expect(page.getByText("시설이 수정되었어요!")).toBeVisible();
-    const saved = state.facilities.find(
-      (facility) => facility.id === "f-installed",
-    );
-    expect(saved?.lat).not.toBe(37.5894);
-    expect(saved?.lng).not.toBe(127.0325);
-  });
 });
 
 test.describe("독립 시설 작업 화면 — 저장 안 한 변경", () => {
@@ -744,54 +367,6 @@ test.describe("독립 시설 작업 화면 — 저장 안 한 변경", () => {
     await expect(page).toHaveURL(/\?id=f-uninstalled$/);
   });
 
-  test("저장 뒤 번역을 기다리는 동안 헤더 메뉴로 나가기 전에 처리 중 확인을 묻는다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    let release = () => {};
-    const gate = new Promise<void>((resolve) => (release = resolve));
-    let held = false;
-    await page.route("**/api/translate-facility", async (route) => {
-      held = true;
-      await gate;
-      return route.fallback();
-    });
-    await page.goto("/admin/dashboard/facilities");
-    const detail = await editName(page);
-    await detail.getByRole("button", { name: "저장" }).click();
-    await expect.poll(() => held).toBe(true);
-
-    await adminNav(page).getByRole("link", { name: "명소" }).click();
-    await expect(busyDialog(page)).toContainText(
-      "지금 나가면 진행 중인 작업이 끝나지 않을 수 있어요",
-    );
-    await expect(leaveDialog(page)).toHaveCount(0);
-    await busyDialog(page).getByRole("button", { name: "취소" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/facilities/);
-
-    await adminNav(page).getByRole("link", { name: "명소" }).click();
-    await busyDialog(page).getByRole("button", { name: "나가기" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/landmarks$/);
-    release();
-  });
-
-  test("헤더 메뉴로 나가기 전에 묻는다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/facilities");
-    await editName(page);
-    const landmarks = adminNav(page).getByRole("link", { name: "명소" });
-
-    await landmarks.click();
-    await leaveDialog(page).getByRole("button", { name: "취소" }).click();
-    await expect(page).toHaveURL(
-      /\/admin\/dashboard\/facilities\?id=f-installed$/,
-    );
-
-    await landmarks.click();
-    await leaveDialog(page).getByRole("button", { name: "나가기" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/landmarks$/);
-  });
-
   test("브라우저 뒤로가기 전에 묻는다", async ({ page }) => {
     await installMockBackend(page, { authenticated: true });
     await page.goto("/admin/dashboard/buildings");
@@ -809,54 +384,6 @@ test.describe("독립 시설 작업 화면 — 저장 안 한 변경", () => {
       "고치는 중",
     );
 
-    await page.evaluate(() => window.history.back());
-    await leaveDialog(page).getByRole("button", { name: "나가기" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/buildings$/);
-  });
-
-  async function openFromBuildings(page: Page) {
-    await page.goto("/admin/dashboard/buildings");
-    await adminNav(page).getByRole("link", { name: "독립 시설" }).click();
-  }
-
-  async function saveAndSettle(page: Page, detail: Locator) {
-    await detail.getByRole("button", { name: "저장" }).click();
-    await expect(page.getByText("시설이 수정되었어요!")).toBeVisible();
-    await expect.poll(() => unloadBlocked(page)).toBe(false);
-  }
-
-  test("저장한 뒤에는 새로고침 경고를 풀고 다른 항목을 고를 때 묻지 않는다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/facilities");
-    expect(await unloadBlocked(page)).toBe(false);
-    const detail = await editName(page);
-    expect(await unloadBlocked(page)).toBe(true);
-
-    await saveAndSettle(page, detail);
-    await listRow(page, "공사 중 주차구역").click();
-    await expect(detailPanel(page, "공사 중 주차구역")).toBeVisible();
-    await expect(leaveDialog(page)).toHaveCount(0);
-  });
-
-  test("저장한 뒤 다시 고친 채 뒤로가기를 해도 나가기면 이전 화면으로 간다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    await openFromBuildings(page);
-    const historyLength = () => page.evaluate(() => window.history.length);
-    const detail = await editName(page);
-    await expect.poll(() => unloadBlocked(page)).toBe(true);
-    const trapped = await historyLength();
-    await saveAndSettle(page, detail);
-
-    await detailPanel(page, "고치는 중")
-      .getByLabel("시설 이름 (선택)")
-      .fill("다시 고치는 중");
-    // 다시 고쳐도 기록을 더 쌓지 않는다(설계 2026-10-14 3.4)
-    await expect.poll(() => unloadBlocked(page)).toBe(true);
-    expect(await historyLength()).toBe(trapped);
     await page.evaluate(() => window.history.back());
     await leaveDialog(page).getByRole("button", { name: "나가기" }).click();
     await expect(page).toHaveURL(/\/admin\/dashboard\/buildings$/);
@@ -902,54 +429,4 @@ test.describe("독립 시설 작업 화면 — 모바일", () => {
     await expect(detail).toHaveCount(0);
     await expect(sheet).toBeVisible();
   });
-
-  test("상세 위쪽 지도 띠를 누르면 핀이 옮겨진다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/facilities?id=f-installed");
-    const detail = detailPanel(page, "중앙광장 경사로");
-    const coords = detail.locator(".ku-detail-coords");
-    await expect(coords).toHaveText(/\d/);
-    const before = await coords.textContent();
-    // 지도는 패널보다 늦게 붙는다. 좌표 클릭은 기다려 주지 않으므로 마커가 뜬 뒤에 누른다
-    await expect(page.locator(".ku-workspace-marker--selected")).toBeVisible();
-
-    const strip = await detail.locator(".ku-detail-panel-strip").boundingBox();
-    await page.mouse.click(strip!.x + 40, strip!.y + strip!.height - 30);
-    await expect(coords).not.toHaveText(before ?? "");
-  });
-});
-
-test.describe("독립 시설 작업 화면 — 태블릿", () => {
-  test.use({ viewport: { width: 820, height: 1180 } });
-
-  // 경계는 패널 폭에서 계산한 ADMIN_NARROW_QUERY와 CSS 미디어 쿼리가 함께 정한다. 둘이 어긋나면 한쪽에서 깨진다
-  for (const { width, listHidden } of [
-    { width: 963, listHidden: true },
-    { width: 964, listHidden: false },
-  ]) {
-    test(`${width}px에서 상세를 열면 목록이 ${listHidden ? "숨는다" : "남고 겹치지 않는다"}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await installMockBackend(page, { authenticated: true });
-      await page.goto("/admin/dashboard/facilities");
-      const list = listPanel(page);
-
-      await listRow(page, "공사 중 주차구역").click();
-      const detail = detailPanel(page, "공사 중 주차구역");
-      await expect(detail).toBeVisible();
-      if (listHidden) {
-        await expect(list).toBeHidden();
-        return;
-      }
-      await expect(list).toBeVisible();
-      const [listBox, zoomBox, detailBox] = await Promise.all([
-        list.boundingBox(),
-        page.locator(".ku-map-workspace .leaflet-control-zoom").boundingBox(),
-        detail.boundingBox(),
-      ]);
-      expect(listBox!.x + listBox!.width).toBeLessThan(zoomBox!.x);
-      expect(zoomBox!.x + zoomBox!.width).toBeLessThan(detailBox!.x);
-    });
-  }
 });

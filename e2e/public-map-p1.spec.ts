@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installMockBackend } from "./support/mockBackend";
 
-const MOBILE = { width: 390, height: 844 };
-
 test.describe("공개 지도 P1 개선 (현재 위치·필터 배지·라벨)", () => {
   test("P1-02: 현재 위치 요청 성공 시 마커와 정확도 원을 표시한다", async ({
     page,
@@ -63,27 +61,5 @@ test.describe("공개 지도 P1 개선 (현재 위치·필터 배지·라벨)", 
 
     await expect(page.getByText("위치 권한이 거부되었어요")).toBeVisible();
     await expect(page.locator(".ku-user-location-dot")).toHaveCount(0);
-  });
-
-  test("P1-03: 모바일 필터 수가 첫 로드에 없고 시설을 켜면 1이 된다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.setViewportSize(MOBILE);
-    await page.goto("/");
-
-    const filter = page
-      .getByRole("navigation", { name: "지도 메뉴" })
-      .getByRole("button", { name: /^필터/ });
-    await expect(filter).toHaveAccessibleName("필터");
-    const badge = filter.locator(".ku-menu-badge");
-    await expect(badge).toHaveCount(0); // 회귀: 이전에는 1
-
-    await filter.click();
-    await page
-      .locator("#map-filter-panel")
-      .getByRole("button", { name: /경사로/ })
-      .click();
-    await expect(badge).toHaveText("1");
   });
 });

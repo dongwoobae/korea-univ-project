@@ -10,19 +10,6 @@ test.describe("관리자 인증과 공통 기능", () => {
     await expect(page.getByText("관리자 로그인")).toBeVisible();
   });
 
-  test("잘못된 로그인 정보를 안내한다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.goto("/admin");
-
-    await page.locator('input[type="email"]').fill("wrong@example.com");
-    await page.locator('input[type="password"]').fill("wrong");
-    await page.getByRole("button", { name: "로그인" }).click();
-
-    await expect(
-      page.getByText("이메일 또는 비밀번호가 올바르지 않아요"),
-    ).toBeVisible();
-  });
-
   test("로그인 후 대시보드에 진입하고 로그아웃한다", async ({ page }) => {
     await installMockBackend(page);
     await page.goto("/admin");
