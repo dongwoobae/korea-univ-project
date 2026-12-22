@@ -802,11 +802,7 @@ export default function Map() {
 
   const { layout, openPanel } = menu;
   const menuCounts = {
-    filter: activeFilterCount({
-      activeCampuses,
-      activeTypes,
-      showLandmarks,
-    }),
+    filter: activeFilterCount({ activeCampuses, activeTypes }),
     favorites: favoritesList.length,
     browse: browseItems.length,
   };
