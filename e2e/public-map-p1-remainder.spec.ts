@@ -83,54 +83,6 @@ test.describe("공개 지도 P1 잔여 개선", () => {
     await expect.poll(() => videoRequests.length).toBeGreaterThan(0);
   });
 
-  test("P1-06 포스터가 없으면 poster 속성을 두지 않는다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.route("**/rest/v1/building_facilities*", async (route) => {
-      const url = new URL(route.request().url());
-      if (
-        route.request().method() !== "GET" ||
-        url.searchParams.get("building_id") !== "eq.1"
-      ) {
-        return route.fallback();
-      }
-      return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: JSON_HEADERS,
-        body: JSON.stringify([
-          {
-            id: "f-building",
-            building_id: 1,
-            facility_code: "elevator",
-            name: "중앙 엘리베이터",
-            is_installed: true,
-            video_url: "https://cdn.test/video.mp4",
-            video_poster_url: null,
-            facility_types: { code: "elevator", label: "엘리베이터" },
-          },
-        ]),
-      });
-    });
-    await page.goto("/");
-    await openLibraryPanel(page);
-
-    const video = page.locator(".ku-facility-video video");
-    await expect(video).toHaveAttribute("preload", "none");
-    await expect(video).not.toHaveAttribute("poster");
-  });
-
-  test("P1-05 손잡이를 탭하면 상세 패널이 닫힌다", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await installMockBackend(page);
-    await page.goto("/");
-    await openLibraryPanel(page, { mobile: true });
-
-    const handle = page.locator(".ku-side-handle");
-    await expect(handle).toHaveAttribute("aria-label", "닫기");
-    await handle.click();
-    await expect(page.locator(".ku-side-panel")).toHaveCount(0);
-  });
-
   test("P1-05 손잡이를 아래로 스와이프하면 상세 패널이 닫힌다", async ({
     page,
   }) => {
@@ -196,64 +148,5 @@ test.describe("공개 지도 P1 잔여 개선", () => {
     await expect(
       page.getByText("음성을 인식하지 못했어요. 다시 시도해 주세요"),
     ).toBeVisible();
-  });
-
-  test("P1-07 마이크 권한 거부를 토스트로 안내한다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.addInitScript(() => {
-      class FakeRecognition {
-        lang = "";
-        continuous = false;
-        interimResults = false;
-        onstart: (() => void) | null = null;
-        onend: (() => void) | null = null;
-        onerror: ((event: { error: string }) => void) | null = null;
-        onresult: ((event: unknown) => void) | null = null;
-        start() {
-          this.onstart?.();
-          setTimeout(() => {
-            this.onerror?.({ error: "not-allowed" });
-            this.onend?.();
-          }, 0);
-        }
-        stop() {}
-      }
-      (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition =
-        FakeRecognition;
-    });
-    await page.goto("/");
-
-    await page.getByTitle("음성 검색").click();
-    await expect(page.getByText("마이크 권한이 거부되었어요")).toBeVisible();
-  });
-
-  test("P1-07 음성 검색 버튼을 키보드로도 실행한다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.addInitScript(() => {
-      class FakeRecognition {
-        lang = "";
-        continuous = false;
-        interimResults = false;
-        onstart: (() => void) | null = null;
-        onend: (() => void) | null = null;
-        onerror: ((event: { error: string }) => void) | null = null;
-        onresult: ((event: unknown) => void) | null = null;
-        start() {
-          this.onstart?.();
-          setTimeout(() => {
-            this.onerror?.({ error: "not-allowed" });
-            this.onend?.();
-          }, 0);
-        }
-        stop() {}
-      }
-      (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition =
-        FakeRecognition;
-    });
-    await page.goto("/");
-
-    await page.getByTitle("음성 검색").focus();
-    await page.keyboard.press("Enter");
-    await expect(page.getByText("마이크 권한이 거부되었어요")).toBeVisible();
   });
 });

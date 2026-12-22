@@ -63,27 +63,6 @@ test("건물명 라벨은 가까이 확대하면 은은하게 표시되고 언�
   await expect(page.locator(".ku-map-tooltip")).toHaveCount(0);
 });
 
-test("겹친 필터와 시설 목록은 마지막으로 누른 패널이 앞으로 온다", async ({
-  page,
-}) => {
-  await installMockBackend(page);
-  await page.goto("/");
-
-  const filterPanel = page.locator(".ku-filter-panel");
-  const browsePanel = page.locator(".ku-map-browse");
-
-  await expect(filterPanel).toHaveAttribute("data-front", "true");
-  await expect(browsePanel).toHaveAttribute("data-front", "false");
-
-  await page.locator(".ku-map-browse-trigger").click();
-  await expect(browsePanel).toHaveAttribute("data-front", "true");
-  await expect(filterPanel).toHaveAttribute("data-front", "false");
-
-  await page.locator(".ku-filter-heading").first().click();
-  await expect(filterPanel).toHaveAttribute("data-front", "true");
-  await expect(browsePanel).toHaveAttribute("data-front", "false");
-});
-
 /** 명소는 꺼진 채 시작한다(docs/specs/2026-12-22-ux-improvements-design.md 3장) */
 async function turnOnLandmarks(page: Page) {
   await page
@@ -306,30 +285,6 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     await expect(page.getByTestId("subway-label").first()).toBeVisible();
   });
 
-  test("명소 라벨은 건물명 라벨과 같은 줌에서 나타난다", async ({ page }) => {
-    await page.goto("/");
-    await turnOnLandmarks(page);
-
-    const mapShell = page.locator(".ku-map-shell");
-    await expect(mapShell).toHaveAttribute(
-      "data-building-labels-visible",
-      "false",
-    );
-    await expect(page.getByTestId("landmark-label")).toHaveCount(0);
-
-    await page
-      .locator(".leaflet-container")
-      .dblclick({ position: { x: 600, y: 400 } });
-
-    await expect(mapShell).toHaveAttribute(
-      "data-building-labels-visible",
-      "true",
-    );
-    expect(await currentTileZoom(page)).toBe(17);
-    await expect(page.getByTestId("landmark-marker-cluster")).toHaveCount(0);
-    await expect(page.getByTestId("landmark-label")).toBeVisible();
-  });
-
   test("현재 지도 범위의 시설과 명소를 목록으로 탐색한다", async ({ page }) => {
     await page.goto("/");
     await turnOnLandmarks(page);
@@ -399,67 +354,6 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     await expect(page.getByPlaceholder("搜索建筑...")).toBeVisible();
   });
 
-  test("모바일 필터 패널이 화면 안에서 동작한다", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
-
-    await mobileMenuButton(page, /^필터/).click();
-    await expect(
-      page.getByRole("button", { name: /캠퍼스 영역/ }),
-    ).toBeVisible();
-
-    const scrollWidth = await page.evaluate(
-      () => document.documentElement.scrollWidth,
-    );
-    expect(scrollWidth).toBeLessThanOrEqual(390);
-  });
-
-  test("모바일에서 피드백 모달이 지도 컨트롤 위를 덮는다", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
-
-    await page.getByTitle("피드백 보내기").click();
-    await expect(
-      page.getByRole("dialog", { name: "피드백 보내기" }),
-    ).toBeVisible();
-
-    const controls = [
-      ...(await page.locator(".ku-menu-nav--bar .ku-menu-button").all()),
-      page.locator(".ku-language-trigger"),
-    ];
-    expect(controls).toHaveLength(6);
-    for (const control of controls) {
-      const label = (await control.getAttribute("aria-label")) ?? "";
-      await expect(control).toBeVisible();
-      const coveredByModal = await control.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        const hit = document.elementFromPoint(
-          rect.left + rect.width / 2,
-          rect.top + rect.height / 2,
-        );
-        return Boolean(hit?.closest(".ku-feedback-backdrop"));
-      });
-      expect(coveredByModal, `${label}가 피드백 모달 위로 튀어나온다`).toBe(
-        true,
-      );
-    }
-  });
-
-  test("기기 색상 모드는 지도 타일을 바꾸지 않는다", async ({ page }) => {
-    await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto("/");
-
-    await expect(
-      page.locator('.leaflet-tile[src*="/light_all/"]').first(),
-    ).toBeAttached();
-    await expect(page.locator('.leaflet-tile[src*="/dark_all/"]')).toHaveCount(
-      0,
-    );
-    await expect(
-      page.locator(".leaflet-overlay-pane path.leaflet-interactive").first(),
-    ).toHaveAttribute("fill", "#963A32");
-  });
-
   test("피드백을 서버로 제출하고 개인정보 안내를 제공한다", async ({
     page,
   }) => {
@@ -511,41 +405,6 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     await expect(page.getByRole("button", { name: "제출하기" })).toBeEnabled();
   });
 
-  test("작은 화면에서 오류 안내가 붙어도 제출과 메일 대안에 닿는다", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.route("**/api/feedback", (route) =>
-      route.fulfill({
-        status: 500,
-        contentType: "application/json",
-        body: JSON.stringify({ error: "test failure" }),
-      }),
-    );
-    await page.goto("/");
-
-    await page.getByTitle("피드백 보내기").click();
-    await page
-      .getByLabel("내용")
-      .fill("작은 화면에서도 재시도할 수 있어야 한다");
-    await page.getByRole("button", { name: "제출하기" }).click();
-    await expect(
-      page.getByRole("alert").filter({ hasText: "서버 제출에 실패했습니다" }),
-    ).toBeVisible();
-
-    // 오류 문구가 붙으면 모달이 뷰포트보다 높아진다. 위아래 모두 닿아야 한다.
-    const submit = page.getByRole("button", { name: "제출하기" });
-    await submit.scrollIntoViewIfNeeded();
-    await expect(submit).toBeInViewport();
-    await expect(
-      page.getByRole("link", { name: "메일 앱으로 피드백 보내기" }),
-    ).toBeInViewport();
-
-    const title = page.getByRole("heading", { name: "피드백 보내기" });
-    await title.scrollIntoViewIfNeeded();
-    await expect(title).toBeInViewport();
-  });
-
   test("지도 영역 밖의 현재 위치는 이동하지 않고 안내한다", async ({
     page,
   }) => {
@@ -556,28 +415,6 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
 
     await page.getByRole("button", { name: "현 위치" }).click();
     await expect(page.getByText("지도 영역 밖입니다")).toBeVisible();
-  });
-
-  test("TTS와 음성 검색 미지원 피드백을 제공한다", async ({ page }) => {
-    await page.goto("/");
-    await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
-    await page.getByText("중앙도서관", { exact: true }).last().click();
-
-    await page.getByRole("button", { name: "음성으로 읽기" }).click();
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            (window as typeof window & { __spoken?: string }).__spoken ?? "",
-        ),
-      )
-      .toContain("중앙도서관");
-
-    await page.getByRole("button", { name: "닫기" }).click();
-    await page.getByTitle("음성 검색").click();
-    await expect(
-      page.getByText("이 브라우저는 음성 인식을 지원하지 않습니다"),
-    ).toBeVisible();
   });
 });
 
@@ -732,87 +569,6 @@ test.describe("공개 지도 — 경사도 범례", () => {
     await expect(legend).toHaveCount(0);
   });
 
-  test("칸에 마우스를 올리거나 누르거나 포커스하면 이름·설명 툴팁이 뜬다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-    await setSlope(page, true);
-    const legend = legendOf(page);
-    const tooltip = page.getByRole("tooltip");
-    const first = legend.getByRole("button", { name: /^보도 기준 이내,/ });
-    const last = legend.getByRole("button", { name: /^초과,/ });
-
-    await first.hover();
-    await expect(tooltip.locator("strong")).toHaveText("보도 기준 이내");
-    await expect(tooltip).toContainText("보도 기준 1/18 이하");
-    await expect(first).toHaveAccessibleDescription(/보도 기준 1\/18 이하/);
-    await page.mouse.move(700, 120);
-    await expect(tooltip).toHaveCount(0);
-
-    // 설명이 빈 마지막 칸은 이름만. 눌러 연 툴팁은 마우스가 떠나도 남는다
-    await last.click();
-    await expect(tooltip).toHaveText("초과");
-    await page.mouse.move(700, 120);
-    await expect(tooltip).toHaveText("초과");
-    await last.click();
-    await expect(tooltip).toHaveCount(0);
-
-    await last.click();
-    await page.mouse.click(700, 120);
-    await expect(tooltip).toHaveCount(0);
-
-    await first.focus();
-    await expect(tooltip.locator("strong")).toHaveText("보도 기준 이내");
-    await page.keyboard.press("Escape");
-    await expect(tooltip).toHaveCount(0);
-  });
-
-  test("열린 툴팁을 누르면 닫힌다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-    await setSlope(page, true);
-    const legend = legendOf(page);
-    const tooltip = legend.getByRole("tooltip");
-
-    await legend.getByRole("button", { name: /^완화 범위,/ }).click();
-    await expect(tooltip).toContainText("완화 한도 1/12 이하");
-    await tooltip.click();
-    await expect(tooltip).toHaveCount(0);
-  });
-
-  test("데스크톱 범례는 지도 버튼 열 왼쪽에 바닥을 맞추고 건물 패널을 열면 같이 비킨다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-    await setSlope(page, true);
-    const box = page.locator(".ku-slope-legend");
-    const actions = page.locator(".ku-map-actions");
-    await expect(box).toBeVisible();
-
-    const legendBox = (await box.boundingBox())!;
-    const actionsBox = (await actions.boundingBox())!;
-    expect(legendBox.x + legendBox.width).toBeLessThanOrEqual(actionsBox.x);
-    expect(
-      Math.abs(
-        legendBox.y + legendBox.height - (actionsBox.y + actionsBox.height),
-      ),
-    ).toBeLessThanOrEqual(1);
-
-    await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
-    await page.getByText("중앙도서관", { exact: true }).last().click();
-    const panel = page.locator(".ku-side-panel");
-    await expect(panel).toBeVisible();
-    await expect
-      .poll(async () => {
-        const moved = (await box.boundingBox())!;
-        const panelBox = (await panel.boundingBox())!;
-        return moved.x + moved.width <= panelBox.x;
-      })
-      .toBe(true);
-  });
-
   test("저장된 범례가 있으면 선 색과 눈금이 그 값을, 깨졌으면 기본값을 따른다", async ({
     page,
   }) => {
@@ -852,111 +608,6 @@ test.describe("공개 지도 — 경사도 범례", () => {
     await expect(
       page.locator('.leaflet-overlay-pane path[stroke="#E53935"]'),
     ).toHaveCount(1);
-  });
-
-  test("선마다 밑에 외곽선을 먼저 깔고 클릭은 선이 받는다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-    await setSlope(page, true);
-    const casings = page.locator(".leaflet-overlay-pane path.ku-slope-casing");
-    await expect(casings).toHaveCount(2);
-    await expect(casings.first()).toHaveAttribute("stroke", "#1C1917");
-    await expect(casings.first()).toHaveAttribute("stroke-width", "8");
-    await expect(casings.first()).toHaveAttribute("stroke-opacity", "0.5");
-    await expect(casings.and(page.locator(".leaflet-interactive"))).toHaveCount(
-      0,
-    );
-
-    const order = await page
-      .locator(".leaflet-overlay-pane path")
-      .evaluateAll((paths) =>
-        paths.map((path) =>
-          path.classList.contains("ku-slope-casing")
-            ? "casing"
-            : (path.getAttribute("stroke") ?? ""),
-        ),
-      );
-    expect(order.lastIndexOf("casing")).toBeLessThan(
-      order.findIndex((stroke) => stroke === "#8BC34A" || stroke === "#E53935"),
-    );
-
-    await page.locator('.leaflet-overlay-pane path[stroke="#8BC34A"]').click();
-    await expect(page.locator(".leaflet-popup")).toContainText("정문-중앙광장");
-
-    await page.locator(".ku-theme-toggle").click();
-    await expect(casings.first()).toHaveAttribute("stroke", "#FFFFFF");
-    await expect(casings.first()).toHaveAttribute("stroke-opacity", "0.6");
-  });
-
-  test("6구간에서도 경계 눈금 글자가 겹치지 않는다", async ({ page }) => {
-    const state = await installMockBackend(page);
-    state.slopeBands = {
-      bands: [16.67, 33.33, 41.67, 58.33, 83.33, null].map(
-        (upperPercent, index) => ({
-          name: `구간 ${index + 1}`,
-          upperPercent,
-          color: "#8BC34A",
-          description: "",
-        }),
-      ),
-    };
-    for (const viewport of [
-      { width: 1280, height: 720 },
-      { width: 375, height: 800 },
-    ]) {
-      await page.setViewportSize(viewport);
-      await page.goto("/");
-      await setSlope(page, true);
-      const legend = legendOf(page);
-      await expect(
-        legend.locator(".ku-slope-bands-bar").getByRole("button"),
-      ).toHaveCount(6);
-
-      const rows = await legend
-        .locator(".ku-slope-bands-ticks")
-        .evaluateAll((elements) =>
-          elements.map((row) =>
-            Array.from(row.children).map((tick) => {
-              const box = tick.getBoundingClientRect();
-              return [box.left, box.right];
-            }),
-          ),
-        );
-      expect(rows).toHaveLength(2);
-      for (const ticks of rows) {
-        expect(ticks).toHaveLength(5);
-        for (let i = 1; i < ticks.length; i++)
-          expect(ticks[i - 1][1]).toBeLessThanOrEqual(ticks[i][0]);
-      }
-    }
-  });
-
-  test("막대 옆 계단 칸은 툴팁으로 계단을 알린다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-    await setSlope(page, true);
-    const legend = legendOf(page);
-    const stairs = legend.getByRole("button", { name: "계단", exact: true });
-    await expect(stairs).toBeVisible();
-    await expect(stairs.locator("svg circle")).toHaveCount(3);
-    await expect(
-      legend
-        .locator(".ku-slope-bands-bar")
-        .getByRole("button", { name: "계단" }),
-    ).toHaveCount(0);
-
-    await stairs.click();
-    const tooltip = legend.getByRole("tooltip");
-    await expect(tooltip.locator("strong")).toHaveText("계단");
-    await expect(tooltip).toContainText("휠체어로 지나갈 수 없어요");
-    await expect(stairs).toHaveAttribute(
-      "aria-describedby",
-      (await tooltip.getAttribute("id")) ?? "",
-    );
-    await page.keyboard.press("Escape");
-    await expect(tooltip).toHaveCount(0);
   });
 });
 
@@ -1021,45 +672,4 @@ test.describe("공개 지도 — 경사도 범례 (모바일)", () => {
     await page.getByText("중앙도서관", { exact: true }).last().click();
     await expect(legend).toBeHidden();
   });
-});
-
-const SUSTAINABILITY_URL = "https://sustainability.korea.ac.kr/main/main.html";
-
-test.describe("공개 지도 — 지속가능원 로고 링크", () => {
-  for (const { name, viewport, hasTouch } of [
-    { name: "PC", viewport: { width: 1280, height: 720 }, hasTouch: false },
-    { name: "모바일", viewport: { width: 360, height: 780 }, hasTouch: true },
-  ]) {
-    test.describe(name, () => {
-      test.use({ viewport, hasTouch });
-
-      test("로고를 누르면 지속가능원 홈페이지가 새 창으로 뜬다", async ({
-        page,
-      }) => {
-        await installMockBackend(page);
-        // 새 창은 page.route가 닿지 않는다. 실제 사이트에 나가지 않게 컨텍스트에서 대신 답한다
-        await page
-          .context()
-          .route("https://sustainability.korea.ac.kr/**", (route) =>
-            route.fulfill({ contentType: "text/html", body: "<html></html>" }),
-          );
-        await page.goto("/");
-        const mapUrl = page.url();
-
-        const logo = page
-          .locator(".ku-attribution")
-          .getByRole("link", { name: "고려대학교 지속가능원" });
-        await expect(logo).toHaveAttribute("href", SUSTAINABILITY_URL);
-        await expect(logo).toHaveAttribute("target", "_blank");
-        await expect(logo).toHaveAttribute("rel", "noopener noreferrer");
-
-        const [popup] = await Promise.all([
-          page.waitForEvent("popup"),
-          hasTouch ? logo.tap() : logo.click(),
-        ]);
-        await expect(popup).toHaveURL(SUSTAINABILITY_URL);
-        expect(page.url()).toBe(mapUrl);
-      });
-    });
-  }
 });

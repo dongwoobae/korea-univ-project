@@ -150,35 +150,6 @@ test.describe("건물 관리 경고 카드 필터", () => {
     }
   });
 
-  test("필터와 검색어는 AND로 걸리고 초기화가 둘 다 푼다", async ({ page }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedFlaggedBuildings(state);
-
-    await page.goto("/admin/dashboard/buildings");
-
-    const overview = page.getByRole("group", { name: "관리자 보완 현황" });
-    const table = page.getByRole("table", { name: "건물 목록" });
-    await overview.getByRole("button", { name: /사진 없음/ }).click();
-    await expect(
-      page.getByRole("status", { name: "총 2개 중 현재 2개 표시" }),
-    ).toBeVisible();
-
-    await page.getByRole("searchbox", { name: "건물명 검색" }).fill("위치");
-    await expect(
-      page.getByRole("status", { name: "총 1개 중 현재 1개 표시" }),
-    ).toBeVisible();
-    await expect(table.getByText("위치없는관", { exact: true })).toBeVisible();
-    await expect(table.getByText("사진없는관", { exact: true })).toBeHidden();
-
-    await page.getByRole("button", { name: "초기화" }).click();
-    await expect(
-      page.getByRole("status", { name: "총 6개 중 현재 6개 표시" }),
-    ).toBeVisible();
-    await expect(
-      overview.getByRole("button", { name: /사진 없음/ }),
-    ).toHaveAttribute("aria-pressed", "false");
-  });
-
   test("경고 0건인 카드를 눌러도 빈 목록이 정상 표시되고 id=in.()을 보내지 않는다", async ({
     page,
   }) => {

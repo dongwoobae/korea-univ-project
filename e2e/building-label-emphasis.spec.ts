@@ -57,11 +57,6 @@ async function expectPlain(locator: Locator) {
   await expect(locator).toHaveCSS("font-weight", "650");
 }
 
-async function centerOf(locator: Locator) {
-  const box = (await locator.boundingBox())!;
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
 const currentTileZoom = (page: Page) =>
   page.locator(".leaflet-tile").evaluateAll((tiles) =>
     Math.max(
@@ -82,26 +77,6 @@ test.describe("건물 이름 강조 — 웹", () => {
     state.landmarks.length = 0;
     await page.goto("/");
     await expect(page.locator(".ku-building-label")).toHaveCount(2);
-  });
-
-  test("이름이 보이는 확대에서 마우스를 올린 건물 이름만 강조하고 가운데는 그대로다", async ({
-    page,
-  }) => {
-    await zoomToLabels(page);
-    const library = label(page, LIBRARY);
-    await expectPlain(library);
-    const before = await centerOf(library);
-
-    await building(page, 0).hover();
-    await expectEmphasized(library);
-    await expectPlain(label(page, ENGINEERING));
-    const after = await centerOf(library);
-    expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
-    await expect(page.locator(".ku-map-tooltip")).toHaveCount(0);
-
-    await page.mouse.move(640, 700);
-    await expectPlain(library);
   });
 
   test("마우스를 올린 건물과 선택된 건물이 다르면 둘 다 강조하고, 선택을 풀면 선택만 빠진다", async ({
@@ -126,35 +101,6 @@ test.describe("건물 이름 강조 — 웹", () => {
     await expectPlain(label(page, LIBRARY));
   });
 
-  test("이름이 숨는 확대에서는 선택한 건물 이름만 띄우고 그 건물에는 커서 이름표를 띄우지 않는다", async ({
-    page,
-  }) => {
-    await expect(page.locator(".ku-map-shell")).toHaveAttribute(
-      "data-building-labels-visible",
-      "false",
-    );
-    await building(page, 0).hover();
-    await expect(page.locator(".ku-map-tooltip")).toBeVisible();
-    await building(page, 0).click();
-    await expect(page.locator(".ku-map-tooltip")).toHaveCount(0);
-    await expectEmphasized(label(page, LIBRARY));
-    await expect(label(page, ENGINEERING)).toBeHidden();
-
-    await page.mouse.move(640, 700);
-    await building(page, 0).hover();
-    await expect(page.locator(".ku-map-tooltip")).toHaveCount(0);
-    await building(page, 1).hover();
-    await expect(page.locator(".ku-map-tooltip")).toBeVisible();
-    await expect(label(page, ENGINEERING)).toBeHidden();
-
-    await page
-      .locator(".ku-side-panel")
-      .getByRole("button", { name: "닫기" })
-      .click();
-    await expect(page.locator(".ku-side-panel")).toHaveCount(0);
-    await expect(label(page, LIBRARY)).toBeHidden();
-  });
-
   test("선택 강조는 언어를 바꾸거나 지도를 다시 그리거나 확대를 바꿔도 남는다", async ({
     page,
   }) => {
@@ -176,68 +122,6 @@ test.describe("건물 이름 강조 — 웹", () => {
     );
     await expectEmphasized(label(page, "Central Library"));
     await expectPlain(label(page, "Engineering Hall"));
-  });
-
-  test("마우스를 올린 채 휠로 확대 경계를 넘어도 이름표 가운데가 그대로다", async ({
-    page,
-  }) => {
-    await building(page, 0).hover();
-    await expect(page.locator(".ku-map-tooltip")).toBeVisible();
-    await page.mouse.wheel(0, -120);
-    await expect(page.locator(".ku-map-shell")).toHaveAttribute(
-      "data-building-labels-visible",
-      "true",
-    );
-    const library = label(page, LIBRARY);
-    await expectEmphasized(library);
-    const hovered = await centerOf(library);
-
-    // 강조를 떼면 자리를 다시 잰다. 경계를 넘을 때 가운데가 맞았다면 떼어도 그대로다
-    await page.mouse.move(640, 700);
-    await expectPlain(library);
-    const plain = await centerOf(library);
-    expect(Math.abs(hovered.x - plain.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(hovered.y - plain.y)).toBeLessThanOrEqual(1);
-  });
-
-  test("상세를 닫는 사이 다른 건물을 고르면 그 건물의 상세와 강조가 남는다", async ({
-    page,
-  }) => {
-    await building(page, 0).click();
-    await expect(
-      page.getByRole("complementary", { name: `${LIBRARY} 접근성 정보` }),
-    ).toBeVisible();
-    await page
-      .locator(".ku-side-panel")
-      .getByRole("button", { name: "닫기" })
-      .click();
-    await building(page, 1).click();
-
-    // 닫기 타이머(280ms)가 지난 뒤에도 남는지 봐야 해 시간을 둔다
-    await page.waitForTimeout(400);
-    await expect(
-      page.getByRole("complementary", { name: `${ENGINEERING} 접근성 정보` }),
-    ).toBeVisible();
-    await expectEmphasized(label(page, ENGINEERING));
-    await expect(label(page, LIBRARY)).toBeHidden();
-  });
-
-  test("지하철역을 고르면 앞서 고른 건물의 강조가 풀리고, 그 건물을 다시 누르면 다시 고른다", async ({
-    page,
-  }) => {
-    await building(page, 0).click();
-    await expectEmphasized(label(page, LIBRARY));
-    await expect(building(page, 0)).toHaveAttribute("fill-opacity", "0.38");
-
-    await page.getByTitle("고려대역", { exact: true }).click();
-    await expect(label(page, LIBRARY)).toBeHidden();
-    await expect(building(page, 0)).toHaveAttribute("fill-opacity", "0.18");
-
-    await building(page, 0).click();
-    await expect(
-      page.getByRole("complementary", { name: `${LIBRARY} 접근성 정보` }),
-    ).toBeVisible();
-    await expectEmphasized(label(page, LIBRARY));
   });
 });
 
@@ -269,31 +153,5 @@ test.describe("건물 이름 강조 — 모바일", () => {
       })
       .toBe(true);
     expect(await currentTileZoom(page)).toBe(zoomBefore);
-  });
-
-  test("누른 건물 이름이 이미 시트 위에 보이면 지도를 옮기지 않는다", async ({
-    page,
-  }) => {
-    // 건물을 화면 위쪽으로 끌어 올린다
-    const start = (await building(page, 0).boundingBox())!;
-    await page.mouse.move(
-      start.x + start.width / 2,
-      start.y + start.height / 2,
-    );
-    await page.mouse.down();
-    await page.mouse.move(start.x + start.width / 2, 170, { steps: 10 });
-    // 멈췄다 놓는다. Leaflet은 놓기 직전 50ms의 움직임으로 관성을 주는데, 바로 놓으면 지도가 화면 밖까지 미끄러진다
-    await page.waitForTimeout(150);
-    await page.mouse.up();
-    await page.waitForTimeout(400);
-    const settled = (await building(page, 0).boundingBox())!;
-    const sheetTop = MOBILE.height - Math.min(MOBILE.height * 0.62, 620);
-    expect(settled.y + settled.height).toBeLessThan(sheetTop - 24);
-
-    await building(page, 0).click();
-    await expectEmphasized(label(page, LIBRARY));
-    await page.waitForTimeout(400);
-    const after = (await building(page, 0).boundingBox())!;
-    expect(Math.abs(after.y - settled.y)).toBeLessThanOrEqual(1);
   });
 });

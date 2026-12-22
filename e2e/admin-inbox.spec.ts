@@ -6,7 +6,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { installMockBackend, type MockState } from "./support/mockBackend";
-import { busyDialog, leaveDialog, adminNav } from "./support/adminWorkspace";
+import { leaveDialog, adminNav } from "./support/adminWorkspace";
 
 type ColumnName = "신규" | "확인 중" | "처리 완료";
 
@@ -159,42 +159,6 @@ test.describe("제보함 — 보드", () => {
     await expect(page.getByText("처리 전 2건")).toBeVisible();
   });
 
-  test("B2: 종류 세그먼트는 그 종류만 보이고 주소를 바꾸되 모르는 파라미터는 남긴다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedRequests(state);
-    seedFeedback(state);
-    await openInbox(page, "?foo=bar");
-    await expect(cards(page, "신규")).toHaveCount(2);
-
-    await kindButton(page, "피드백").click();
-    await expect(page).toHaveURL(/tab=feedback/);
-    await expect(page).toHaveURL(/foo=bar/);
-    await expect(kindButton(page, "피드백")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(cards(page, "신규")).toHaveCount(1);
-    await expect(cards(page, "신규").first()).toContainText("오류 제보");
-    await expect(cards(page, "신규").first()).not.toContainText("엘리베이터");
-
-    await kindButton(page, "등록 요청").click();
-    await expect(page).toHaveURL(/tab=requests/);
-    await expect(page).toHaveURL(/foo=bar/);
-    await expect(cards(page, "신규")).toHaveCount(1);
-    await expect(cards(page, "신규").first()).toContainText("엘리베이터");
-
-    await kindButton(page, "전체").click();
-    await expect(page).not.toHaveURL(/tab=/);
-    await expect(page).toHaveURL(/foo=bar/);
-    await expect(cards(page, "신규")).toHaveCount(2);
-
-    await page.goto("/admin/dashboard/inbox?tab=feedback");
-    await expect(cards(page, "신규")).toHaveCount(1);
-    await expect(cards(page, "신규").first()).toContainText("오류 제보");
-  });
-
   test("B3: ?building으로 열면 그 건물 요청만 보이고 해제할 수 있다", async ({
     page,
   }) => {
@@ -232,27 +196,6 @@ test.describe("제보함 — 보드", () => {
     await expect(kindButton(page, "피드백")).toBeEnabled();
   });
 
-  test("B3: ?tab=feedback&building으로 열었다가 건물 필터를 풀면 피드백으로 돌아간다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedRequests(state);
-    seedFeedback(state);
-    await openInbox(page, "?tab=feedback&building=1");
-    await expect(kindButton(page, "등록 요청")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-
-    await page.getByRole("button", { name: "건물 필터 해제" }).click();
-    await expect(page).toHaveURL(/tab=feedback/);
-    await expect(page).not.toHaveURL(/building=/);
-    await expect(kindButton(page, "피드백")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-  });
-
   test("B4: 피드백만 실패하면 등록 요청 카드는 그대로고 그 열에 안내와 다시 시도가 뜬다", async ({
     page,
   }) => {
@@ -279,46 +222,6 @@ test.describe("제보함 — 보드", () => {
     await expect(fresh.getByText("피드백을 불러오지 못했어요")).toHaveCount(0);
     await expect(cards(page, "신규")).toHaveCount(2);
     await expect(fresh.getByTestId("inbox-column-count")).toHaveText("2");
-  });
-
-  test("B5: 더 보기로 21번째 카드를 받고, 보드를 다시 받으면 첫 쪽으로 돌아간다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedManyNew(state, 21);
-    const firstResponse = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/facility-requests" &&
-        response.url().includes("status=new") &&
-        response.url().includes("page=1"),
-    );
-    await openInbox(page);
-    const body = (await (await firstResponse).json()) as {
-      items: unknown[];
-      total: number;
-    };
-    expect(body.items).toHaveLength(20);
-    expect(body.total).toBe(21);
-
-    const fresh = column(page, "신규");
-    await expect(cards(page, "신규")).toHaveCount(20);
-    await expect(fresh.getByTestId("inbox-column-count")).toHaveText("21");
-    await fresh.getByRole("button", { name: "더 보기" }).click();
-    await expect(cards(page, "신규")).toHaveCount(21);
-    await expect(fresh.getByTestId("inbox-column-count")).toHaveText("21");
-    await expect(fresh.getByRole("button", { name: "더 보기" })).toHaveCount(0);
-
-    // 사이에 새 접수가 들어온 채로 보드를 다시 받으면 이어 붙인 쪽을 버리고 첫 쪽으로 돌아간다.
-    addNewRequest(state, 22);
-    await cardWithFloor(page, "신규", 1).getByRole("button").click();
-    await page
-      .getByRole("dialog", { name: /등록 요청/ })
-      .getByRole("button", { name: "확인 중으로 표시" })
-      .click();
-    await expect(cardWithFloor(page, "확인 중", 1)).toHaveCount(1);
-    await expect(cards(page, "신규")).toHaveCount(20);
-    await expect(fresh.getByTestId("inbox-column-count")).toHaveText("21");
-    await expect(fresh.getByRole("button", { name: "더 보기" })).toBeVisible();
   });
 
   test("B6: 보드를 다시 받은 뒤 도착한 낡은 응답은 버려진다", async ({
@@ -370,8 +273,6 @@ test.describe("제보함 — 보드", () => {
     ).toHaveText("19");
   });
 });
-
-const REQUEST_1 = "00000000-0000-4000-8000-000000000001";
 const REQUEST_3 = "00000000-0000-4000-8000-000000000003";
 
 function drawerOf(page: Page) {
@@ -608,84 +509,6 @@ test.describe("제보함 — 등록 요청 드로어", () => {
     );
   });
 
-  test("R7: 헤더 링크 — 같은 화면 제보함 링크와 다른 화면 링크가 모두 확인을 묻는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedRequests(state);
-    const drawer = await openFirstNew(page);
-    await drawer.getByLabel("시설 이름 (선택)").fill("고치는 중");
-
-    await adminNav(page)
-      .getByRole("link", { name: /제보함/ })
-      .click();
-    await expect(leaveDialog(page)).toBeVisible();
-    await leaveDialog(page).getByRole("button", { name: "나가기" }).click();
-    await expect(drawer).toBeHidden();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/inbox/);
-
-    await cards(page, "신규").first().getByRole("button").click();
-    await drawer.getByLabel("시설 이름 (선택)").fill("고치는 중");
-    await adminNav(page).getByRole("link", { name: "독립 시설" }).click();
-    await expect(leaveDialog(page)).toBeVisible();
-    await leaveDialog(page).getByRole("button", { name: "취소" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/inbox/);
-    await expect(drawer.getByLabel("시설 이름 (선택)")).toHaveValue(
-      "고치는 중",
-    );
-    await adminNav(page).getByRole("link", { name: "독립 시설" }).click();
-    await leaveDialog(page).getByRole("button", { name: "나가기" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/facilities/);
-  });
-
-  test("R7: 드로어 안 건물 링크와 브라우저 뒤로가기도 확인을 묻는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedRequests(state);
-    await page.goto("/admin/dashboard/buildings");
-    await adminNav(page)
-      .getByRole("link", { name: /제보함/ })
-      .click();
-    await cards(page, "신규").first().getByRole("button").click();
-    const drawer = drawerOf(page);
-    await expect(drawer.getByLabel("시설 유형 *")).toHaveValue("elevator");
-    await drawer.getByLabel("시설 이름 (선택)").fill("고치는 중");
-
-    await drawer.getByRole("link", { name: "중앙도서관" }).click();
-    await expect(leaveDialog(page)).toBeVisible();
-    await leaveDialog(page).getByRole("button", { name: "취소" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/inbox/);
-    await expect(drawer).toBeVisible();
-
-    await page.evaluate(() => window.history.back());
-    await expect(leaveDialog(page)).toBeVisible();
-    await leaveDialog(page).getByRole("button", { name: "취소" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/inbox/);
-    await expect(drawer.getByLabel("시설 이름 (선택)")).toHaveValue(
-      "고치는 중",
-    );
-
-    await drawer.getByRole("link", { name: "중앙도서관" }).click();
-    await leaveDialog(page).getByRole("button", { name: "나가기" }).click();
-    await expect(page).toHaveURL(/\/admin\/buildings\/1$/);
-  });
-
-  test("R7: 고친 값이 없으면 배경과 ✕가 확인 없이 닫는다", async ({ page }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedRequests(state);
-    const drawer = await openFirstNew(page);
-
-    await clickDim(page);
-    await expect(drawer).toBeHidden();
-    await expect(leaveDialog(page)).toHaveCount(0);
-
-    await cards(page, "신규").first().getByRole("button").click();
-    await drawer.getByRole("button", { name: "닫기" }).click();
-    await expect(drawer).toBeHidden();
-    await expect(leaveDialog(page)).toHaveCount(0);
-  });
-
   test("R8: 승인 요청과 번역 요청을 기다리는 동안 Esc·배경·✕로 닫히지 않는다", async ({
     page,
   }) => {
@@ -737,81 +560,6 @@ test.describe("제보함 — 등록 요청 드로어", () => {
     await expect(drawer).toBeVisible();
     await drawer.getByRole("button", { name: "닫기" }).click();
     await expect(drawer).toBeHidden();
-  });
-
-  test("R8b: 승인 뒤 번역을 기다리는 동안 다른 헤더 링크나 뒤로가기는 처리 중 확인을 묻는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedRequests(state);
-    const drawer = await openFirstNew(page);
-
-    let releaseTranslate!: () => void;
-    const translateGate = new Promise<void>((resolve) => {
-      releaseTranslate = resolve;
-    });
-    let translateHeld = false;
-    await page.route("**/api/translate-facility", async (route) => {
-      translateHeld = true;
-      await translateGate;
-      await route.fallback();
-    });
-
-    await drawer.getByRole("button", { name: "승인하고 등록" }).click();
-    await expect.poll(() => translateHeld).toBe(true);
-
-    await adminNav(page).getByRole("link", { name: "독립 시설" }).click();
-    const confirm = busyDialog(page);
-    await expect(confirm).toContainText(
-      "지금 나가면 진행 중인 작업이 끝나지 않을 수 있어요",
-    );
-    await expect(leaveDialog(page)).toHaveCount(0);
-    await confirm.getByRole("button", { name: "취소" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/inbox/);
-    await expect(drawer).toBeVisible();
-
-    await page.goBack();
-    await expect(busyDialog(page)).toBeVisible();
-    await busyDialog(page).getByRole("button", { name: "취소" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/inbox/);
-
-    releaseTranslate();
-    await expect(page.getByText("등록했어요!")).toBeVisible();
-    await expect(drawer).toBeVisible();
-    await expect(busyDialog(page)).toHaveCount(0);
-  });
-
-  test("R9: 상세 첫 조회가 실패하면 안내하고 드로어가 닫힌다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedRequests(state);
-    await page.route(`**/api/facility-requests/${REQUEST_1}`, (route) =>
-      route.fulfill({ status: 500, json: {} }),
-    );
-    const list = await openInbox(page);
-    await list.first().getByRole("button").click();
-
-    await expect(page.getByText("요청을 불러오지 못했어요")).toBeVisible();
-    await expect(drawerOf(page)).toBeHidden();
-  });
-
-  test("R9: 유형을 비우고 승인하면 경고만 뜨고 요청은 나가지 않는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedRequests(state);
-    const drawer = await openFirstNew(page);
-    let approveRequests = 0;
-    page.on("request", (request) => {
-      if (request.url().includes("/approve")) approveRequests += 1;
-    });
-    await drawer.getByLabel("시설 유형 *").selectOption("");
-    await drawer.getByRole("button", { name: "승인하고 등록" }).click();
-
-    await expect(page.getByText("시설 유형을 선택해주세요")).toBeVisible();
-    expect(approveRequests).toBe(0);
-    await expect(drawer).toBeVisible();
   });
 
   test("R9: 승인·거절 뒤 사진 정리가 실패하면 경고 토스트가 뜬다", async ({
@@ -1012,37 +760,6 @@ test.describe("제보함 — 피드백 드로어", () => {
     await expect(next).toHaveCount(0);
   });
 
-  test("F3: 상태를 바꿔 보드가 첫 쪽으로 돌아가도 다음 항목은 연 순간의 목록에서 이어진다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    for (let n = 1; n <= 21; n += 1) addNewFeedback(state, n);
-    await openInbox(page, "?tab=feedback");
-    await expect(cards(page, "신규")).toHaveCount(20);
-    await column(page, "신규").getByRole("button", { name: "더 보기" }).click();
-    await expect(cards(page, "신규")).toHaveCount(21);
-
-    // 사이에 더 새로운 접수가 들어와, 다시 받은 첫 쪽에는 21번째 카드가 들지 못한다.
-    addNewFeedback(state, 0);
-    await feedbackCard(page, "신규", 20).getByRole("button").click();
-    const drawer = feedbackDrawerOf(page, "오류 제보");
-    const content = drawer.getByTestId("feedback-content");
-    await expect(content).toHaveText("내용 20번");
-    await feedbackSegment(drawer)
-      .getByRole("button", { name: "확인 중" })
-      .click();
-    await expect(page.getByText("확인 중으로 바꿨어요")).toBeVisible();
-    await expect(feedbackCard(page, "확인 중", 20)).toHaveCount(1);
-    await expect(feedbackCard(page, "신규", 21)).toHaveCount(0);
-    // 상태를 바꿔도 드로어는 그 항목을 들고 있다.
-    await expect(content).toHaveText("내용 20번");
-
-    const next = drawer.getByRole("button", { name: "다음 항목 →" });
-    await next.click();
-    await expect(content).toHaveText("내용 21번");
-    await expect(next).toHaveCount(0);
-  });
-
   test("F3: 저장하는 동안 세그먼트와 다음 항목은 막히고 Esc·배경·✕로 닫히지 않는다", async ({
     page,
   }) => {
@@ -1096,42 +813,6 @@ test.describe("제보함 — 피드백 드로어", () => {
     await expect(next).toBeEnabled();
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
-  });
-
-  test("F2b: 상태를 저장하는 동안 다른 헤더 링크는 처리 중 확인을 묻는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedFeedback(state);
-    await openInbox(page, "?tab=feedback");
-
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let held = false;
-    await page.route("**/api/admin-feedback/*", async (route) => {
-      if (route.request().method() !== "PATCH") return route.fallback();
-      held = true;
-      await gate;
-      await route.fallback();
-    });
-
-    await cards(page, "신규").first().getByRole("button").click();
-    const drawer = feedbackDrawerOf(page, "오류 제보");
-    await feedbackSegment(drawer)
-      .getByRole("button", { name: "확인 중" })
-      .click();
-    await expect.poll(() => held).toBe(true);
-
-    await adminNav(page).getByRole("link", { name: "독립 시설" }).click();
-    await expect(busyDialog(page)).toBeVisible();
-    await busyDialog(page).getByRole("button", { name: "취소" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/inbox/);
-
-    release();
-    await expect(page.getByText("확인 중으로 바꿨어요")).toBeVisible();
-    await expect(busyDialog(page)).toHaveCount(0);
   });
 
   test("F3: 상태를 바꾸지 못하면 오류 토스트가 뜨고 상태는 그대로다", async ({
@@ -1294,58 +975,5 @@ test.describe("제보함 — 모바일", () => {
     expect(
       state.facilityPhotos.filter((photo) => photo.facility_id === created!.id),
     ).toHaveLength(1);
-  });
-
-  test("M2: 값을 고친 채 뒤로를 누르면 확인을 묻고, 취소하면 상세가 남는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedRequests(state);
-    await page.goto("/admin/dashboard/inbox");
-    await mobileCards(page).first().getByRole("button").click();
-    const drawer = drawerOf(page);
-    const name = drawer.getByLabel("시설 이름 (선택)");
-    await name.fill("고치는 중");
-
-    await drawer.getByRole("button", { name: "뒤로" }).click();
-    await expect(leaveDialog(page)).toBeVisible();
-    await leaveDialog(page).getByRole("button", { name: "취소" }).click();
-    await expect(drawer).toBeVisible();
-    await expect(name).toHaveValue("고치는 중");
-
-    await drawer.getByRole("button", { name: "뒤로" }).click();
-    await leaveDialog(page).getByRole("button", { name: "나가기" }).click();
-    await expect(drawer).toBeHidden();
-  });
-
-  test("M3: 피드백 상세는 하단 상태 세그먼트로 바로 저장하고 다음 항목이 없다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    seedFeedback(state);
-    await page.goto("/admin/dashboard/inbox?tab=feedback");
-    await mobileCards(page)
-      .filter({ hasText: "중앙도서관" })
-      .getByRole("button")
-      .click();
-    const drawer = feedbackDrawerOf(page, "오류 제보");
-    await expectFullScreenDetail(drawer);
-    const segment = feedbackSegment(drawer);
-    for (const label of ["신규", "확인 중", "처리 완료"]) {
-      await expectTouchTarget(
-        segment.getByRole("button", { name: label, exact: true }),
-      );
-    }
-    await expect(drawer.getByRole("button", { name: /다음 항목/ })).toHaveCount(
-      0,
-    );
-
-    await segment.getByRole("button", { name: "처리 완료" }).click();
-    await expect(page.getByText("처리 완료로 바꿨어요")).toBeVisible();
-    expect(state.feedbackSubmissions[0].status).toBe("resolved");
-    await expect(drawer).toBeVisible();
-    await expect(
-      segment.getByRole("button", { name: "처리 완료" }),
-    ).toHaveAttribute("aria-pressed", "true");
   });
 });

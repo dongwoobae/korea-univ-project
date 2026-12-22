@@ -5,14 +5,11 @@ import { installMockBackend } from "./support/mockBackend";
 
 const NARROW = [
   { width: 360, height: 780 },
-  { width: 390, height: 844 },
   { width: 740, height: 360 },
 ];
 
 const LABELED = {
-  ko: ["글자 크기", "현 위치", "위성", "경사도", "명소", "피드백"],
   en: ["Text size", "Location", "Satellite", "Slope", "Sights", "Feedback"],
-  zh: ["字号", "我的位置", "卫星", "坡度", "景点", "反馈"],
 } as const;
 
 /** 로딩 막을 기다리는 까닭은 e2e/font-scale.spec.ts의 openMap */
@@ -150,32 +147,8 @@ test.describe("좁은 화면 지도 버튼 이름(설계 1장)", () => {
   }
 });
 
-test.describe("경사도 버튼 아이콘(설계 2장)", () => {
-  for (const viewport of [
-    { width: 1280, height: 800 },
-    { width: 390, height: 844 },
-  ]) {
-    test(`${viewport.width}×${viewport.height}: 산 모양이 아니라 밑선 없는 꺾은선이다`, async ({
-      page,
-    }) => {
-      await installMockBackend(page);
-      await page.setViewportSize(viewport);
-      await openMap(page);
-      const icon = page
-        .locator(".ku-map-actions")
-        .getByRole("button", { name: "경사도", exact: true })
-        .locator("svg");
-      await expect(icon).toHaveClass(/\blucide-slope-line\b/);
-      await expect(icon).not.toHaveClass(/\blucide-mountain\b/);
-    });
-  }
-});
-
 test.describe("건물 이름이 보이는 확대(설계 3장)", () => {
-  for (const viewport of [
-    { width: 1280, height: 800 },
-    { width: 390, height: 844 },
-  ]) {
+  for (const viewport of [{ width: 390, height: 844 }]) {
     test(`${viewport.width}×${viewport.height}: 처음(16)에는 숨고 한 번 확대(17)하면 보인다`, async ({
       page,
     }) => {

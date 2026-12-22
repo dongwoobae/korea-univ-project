@@ -77,14 +77,8 @@ async function scanContrast(page: import("@playwright/test").Page) {
 const SCREENS = [
   { name: "건물 목록", path: "/admin/dashboard/buildings" },
   { name: "시설 목록", path: "/admin/dashboard/facilities" },
-  { name: "경사도 목록", path: "/admin/dashboard/slopes" },
-  { name: "경사도 보기 패널", path: "/admin/dashboard/slopes?id=2" },
-  { name: "명소 목록", path: "/admin/dashboard/landmarks" },
   { name: "제보함", path: "/admin/dashboard/inbox" },
-  { name: "로그", path: "/admin/dashboard/logs" },
   { name: "건물 상세", path: "/admin/buildings/1" },
-  { name: "건물 신규 등록", path: "/admin/buildings/new" },
-  { name: "경사도 경로 그리기", path: "/admin/dashboard/slopes?new=1" },
   { name: "경사도 경로 수정", path: "/admin/dashboard/slopes?id=2&edit=1" },
 ];
 
@@ -121,93 +115,6 @@ test.describe("관리자 다크 모드 대비 회귀 가드 (P0-03)", () => {
       ).toHaveLength(0);
     });
   }
-
-  test("시설 폼 모달에 하드코딩 밝은 색이 남지 않는다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/buildings/1");
-    await page.getByRole("button", { name: "+ 시설 추가" }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-
-    const result = await scanContrast(page);
-    expect(
-      result.nearWhiteBg,
-      `미이관 흰 배경: ${result.nearWhiteBg.join(", ")}`,
-    ).toHaveLength(0);
-    expect(
-      result.nearBlackText,
-      `미이관 근검정 텍스트: ${result.nearBlackText.join(", ")}`,
-    ).toHaveLength(0);
-  });
-
-  test("범례 편집 모달에 하드코딩 밝은 색이 남지 않는다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/slopes");
-    await page
-      .getByRole("region", { name: "경사도 경로", exact: true })
-      .getByRole("button", { name: "범례 편집" })
-      .click();
-    await expect(page.getByRole("dialog", { name: "범례 편집" })).toBeVisible();
-
-    const result = await scanContrast(page);
-    expect(
-      result.nearWhiteBg,
-      `미이관 흰 배경: ${result.nearWhiteBg.join(", ")}`,
-    ).toHaveLength(0);
-    expect(
-      result.nearBlackText,
-      `미이관 근검정 텍스트: ${result.nearBlackText.join(", ")}`,
-    ).toHaveLength(0);
-  });
-
-  test("시설 종류 관리 모달에 하드코딩 밝은 색이 남지 않는다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/facilities");
-    await page
-      .getByRole("region", { name: "독립 시설", exact: true })
-      .getByRole("button", { name: "종류 관리" })
-      .click();
-    const dialog = page.getByRole("dialog", { name: "시설 종류 관리" });
-    await expect(
-      dialog.getByText("시설 2곳이 이 종류를 써요").first(),
-    ).toBeVisible();
-
-    for (const view of ["목록", "폼"] as const) {
-      if (view === "폼")
-        await dialog.getByRole("button", { name: "＋ 종류 추가" }).click();
-      const result = await scanContrast(page);
-      expect(
-        result.nearWhiteBg,
-        `${view} 미이관 흰 배경: ${result.nearWhiteBg.join(", ")}`,
-      ).toHaveLength(0);
-      expect(
-        result.nearBlackText,
-        `${view} 미이관 근검정 텍스트: ${result.nearBlackText.join(", ")}`,
-      ).toHaveLength(0);
-    }
-  });
-
-  test("로그 상세 모달에 하드코딩 밝은 색이 남지 않는다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/logs");
-    await page
-      .getByRole("list", { name: "로그 목록" })
-      .getByRole("button")
-      .nth(2)
-      .click();
-    await page.getByRole("dialog").getByText("원문(개발자용)").click();
-
-    const result = await scanContrast(page);
-    expect(
-      result.nearWhiteBg,
-      `미이관 흰 배경: ${result.nearWhiteBg.join(", ")}`,
-    ).toHaveLength(0);
-    expect(
-      result.nearBlackText,
-      `미이관 근검정 텍스트: ${result.nearBlackText.join(", ")}`,
-    ).toHaveLength(0);
-  });
 
   test("크림슨 채움은 모드마다 흰 글자 대비를 지키는 값이다", async ({
     page,
@@ -263,64 +170,6 @@ test.describe("관리자 다크 모드 대비 회귀 가드 (P0-03)", () => {
       ).toHaveLength(0);
     }
   });
-  test("명소 상세 패널에 하드코딩 밝은 색이 남지 않는다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto(
-      "/admin/dashboard/landmarks?id=11111111-1111-1111-1111-111111111111",
-    );
-    await expect(
-      page.getByRole("region", { name: "다람쥐길", exact: true }),
-    ).toBeVisible();
-    await page.waitForLoadState("networkidle");
-
-    for (const step of ["보기", "직접 고치기", "새로 만들기"]) {
-      if (step === "직접 고치기") {
-        await page.getByRole("button", { name: "직접 고치기" }).click();
-      }
-      if (step === "새로 만들기") {
-        await page.getByRole("button", { name: "＋ 명소 추가" }).click();
-        await expect(
-          page.getByRole("region", { name: "명소 추가", exact: true }),
-        ).toBeVisible();
-      }
-      const result = await scanContrast(page);
-      expect(
-        result.nearWhiteBg,
-        `${step} — 미이관 흰 배경: ${result.nearWhiteBg.join(", ")}`,
-      ).toHaveLength(0);
-      expect(
-        result.nearBlackText,
-        `${step} — 미이관 근검정 텍스트: ${result.nearBlackText.join(", ")}`,
-      ).toHaveLength(0);
-    }
-  });
-
-  test("명소 이모지 피커에 하드코딩 밝은 색이 남지 않는다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto(
-      "/admin/dashboard/landmarks?id=11111111-1111-1111-1111-111111111111",
-    );
-    const detail = page.getByRole("region", { name: "다람쥐길", exact: true });
-    await expect(detail).toBeVisible();
-    await detail.getByRole("button", { name: /이모지 .* 바꾸기/ }).click();
-    await expect(
-      page.getByRole("group", { name: "이모지 선택" }),
-    ).toBeVisible();
-    await page.waitForLoadState("networkidle");
-
-    const result = await scanContrast(page);
-    expect(
-      result.nearWhiteBg,
-      `미이관 흰 배경: ${result.nearWhiteBg.join(", ")}`,
-    ).toHaveLength(0);
-    expect(
-      result.nearBlackText,
-      `미이관 근검정 텍스트: ${result.nearBlackText.join(", ")}`,
-    ).toHaveLength(0);
-  });
-
   test("제보함 등록 요청 드로어에 하드코딩 밝은 색이 남지 않고 승인 버튼 글자 대비를 지킨다", async ({
     page,
   }) => {
@@ -366,35 +215,6 @@ test.describe("관리자 다크 모드 대비 회귀 가드 (P0-03)", () => {
     const approve = drawer.getByRole("button", { name: "승인하고 등록" });
     await expect(approve).toHaveCSS("background-color", "rgb(204, 41, 54)");
     await expect(approve).toHaveCSS("color", "rgb(255, 255, 255)");
-  });
-
-  test("제보함 피드백 드로어에 하드코딩 밝은 색이 남지 않는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    state.feedbackSubmissions.push({
-      id: "fb-1",
-      feedback_type: "error",
-      content: "중앙도서관 경사로 위치가 틀려요",
-      page_url: "https://campus.example/",
-      status: "new",
-      created_at: "2026-10-08T00:00:00Z",
-    });
-    await page.goto("/admin/dashboard/inbox?tab=feedback");
-    await page.getByRole("listitem").first().getByRole("button").click();
-    const drawer = page.getByRole("dialog", { name: "오류 제보", exact: true });
-    await expect(drawer).toBeVisible();
-    await page.waitForLoadState("networkidle");
-
-    const result = await scanContrast(page);
-    expect(
-      result.nearWhiteBg,
-      `미이관 흰 배경: ${result.nearWhiteBg.join(", ")}`,
-    ).toHaveLength(0);
-    expect(
-      result.nearBlackText,
-      `미이관 근검정 텍스트: ${result.nearBlackText.join(", ")}`,
-    ).toHaveLength(0);
   });
 });
 

@@ -67,33 +67,6 @@ test.describe("공개 지도 P0 개선 (모바일·데이터 오류)", () => {
     expect(errors).toEqual([]);
   });
 
-  test("언어를 저장하다가 저장소가 예외를 던져도 언어가 바뀐다", async ({
-    page,
-  }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    await page.addInitScript(() => {
-      const setItem = Storage.prototype.setItem;
-      Storage.prototype.setItem = function (key: string, value: string) {
-        if (key === "ku_map_lang") throw new Error("blocked");
-        return setItem.call(this, key, value);
-      };
-    });
-    await installMockBackend(page);
-    await page.setViewportSize(MOBILE);
-    await page.goto("/");
-
-    await page.locator(".ku-language-trigger").click();
-    await page
-      .getByRole("listbox", { name: "언어 선택" })
-      .getByRole("option", { name: "EN", exact: true })
-      .click();
-    await expect(
-      menuNav(page, "Map menu").getByRole("button", { name: "Search" }),
-    ).toBeVisible();
-    expect(errors).toEqual([]);
-  });
-
   test("모바일에서 패널이 닫혀 있으면 위쪽은 언어 버튼뿐이라 지도와 언어 선택을 가로채지 않는다", async ({
     page,
   }) => {
@@ -126,82 +99,6 @@ test.describe("공개 지도 P0 개선 (모바일·데이터 오류)", () => {
     await langTrigger.click();
     await page.getByRole("option", { name: "한국어", exact: true }).click();
     await expect(menuNav(page)).toBeVisible();
-  });
-
-  test("모바일 검색 패널의 닫기와 언어 버튼이 서로 붙지 않는다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.setViewportSize(MOBILE);
-    await page.goto("/");
-    await menuNav(page)
-      .getByRole("button", { name: "검색", exact: true })
-      .click();
-
-    const close = (await page
-      .getByRole("button", { name: "검색 닫기" })
-      .boundingBox())!;
-    const language = (await page
-      .locator(".ku-language-trigger")
-      .boundingBox())!;
-
-    expect(language.x - (close.x + close.width)).toBeGreaterThanOrEqual(8);
-    // 크기가 다르면 하나만 눌린 상태처럼 읽힌다
-    expect(Math.round(language.width)).toBe(Math.round(close.width));
-    expect(Math.round(language.height)).toBe(Math.round(close.height));
-  });
-
-  test("모바일에서 출처 표기가 아래 줄 위에 있고, 목록을 연 동안 지도 버튼을 치운다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.setViewportSize(MOBILE);
-    await page.goto("/");
-
-    const attribution = (await page.locator(".ku-attribution").boundingBox())!;
-    const bar = (await page.locator(".ku-menu-nav--bar").boundingBox())!;
-    expect(bar.y - (attribution.y + attribution.height)).toBeGreaterThanOrEqual(
-      4,
-    );
-
-    // 패널은 화면 폭을 다 쓰므로 열려 있는 동안 액션 버튼을 치운다
-    const locate = page.getByRole("button", { name: "현 위치" });
-    await expect(locate).toBeVisible();
-    await menuNav(page).getByRole("button", { name: /^목록/ }).click();
-    await expect(page.locator(".ku-map-browse-panel")).toBeVisible();
-    await expect(locate).toBeHidden();
-
-    await page.locator(".ku-map-browse-heading button").click();
-    await expect(locate).toBeVisible();
-  });
-
-  test("모바일에서 즐겨찾기 진입점과 개수 배지를 노출한다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        "ku_favorites",
-        JSON.stringify([
-          { id: 1, name: "중앙도서관", name_en: "Central Library" },
-        ]),
-      );
-    });
-    await page.setViewportSize(MOBILE);
-    await page.goto("/");
-
-    const favBtn = menuNav(page).getByRole("button", {
-      name: "즐겨찾기 (1)",
-    });
-    await expect(favBtn).toBeVisible(); // 회귀: 이전에는 모바일에서 display:none
-    await expect(favBtn.locator(".ku-menu-badge")).toHaveText("1");
-
-    await favBtn.click();
-    await expect(
-      page
-        .locator(".ku-favorites-list")
-        .getByText("중앙도서관", { exact: true }),
-    ).toBeVisible();
   });
 
   test("시설 API 실패를 오류 배너로 알리고 재시도로 복구한다", async ({

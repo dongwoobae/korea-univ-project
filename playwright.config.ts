@@ -5,13 +5,15 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  // 로컬은 다른 일을 하면서 돌린다. 기본값(코어 절반)은 PC가 버벅인다
+  workers: process.env.CI ? 2 : 3,
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: "http://127.0.0.1:3100",
-    trace: "retain-on-failure",
+    // retain-on-failure는 성공할 시험까지 모두 녹화한다. 재시도(CI)에서만 남긴다
+    trace: "on-first-retry",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    video: "on-first-retry",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {

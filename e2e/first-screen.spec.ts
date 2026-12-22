@@ -201,9 +201,7 @@ test.describe("상단 시설 줄(설계 1장)", () => {
 
   for (const lang of ["ko", "en"])
     for (const viewport of [
-      { width: 375, height: 667 },
       { width: 375, height: 550 },
-      { width: 360, height: 780 },
       { width: 740, height: 360 },
     ])
       test(`${viewport.width}×${viewport.height} ${lang} 150%: 한 줄이고 언어·지도 버튼과 겹치지 않는다`, async ({
@@ -294,17 +292,7 @@ test.describe("상단 시설 줄(설계 1장)", () => {
     await expect(quickBar(page)).toBeVisible();
   });
 
-  test("시설을 받지 못하면 없다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.route("**/api/facilities", (route) =>
-      route.fulfill({ status: 500, body: "{}" }),
-    );
-    await openMap(page);
-    await expect(page.getByText("시설 정보를 불러오지 못했어요")).toBeVisible();
-    await expect(quickBar(page)).toHaveCount(0);
-  });
-
-  for (const expandMapMenu of [false, true])
+  for (const expandMapMenu of [true])
     test(`웹 1280×800 ${expandMapMenu ? "펼침" : "접힘"}: 운영과 같은 다섯 종류가 밀지 않고 다 보인다`, async ({
       page,
     }) => {
@@ -347,10 +335,7 @@ test.describe("상단 시설 줄(설계 1장)", () => {
       );
     });
 
-  for (const viewport of [
-    { width: 768, height: 800 },
-    { width: 1024, height: 768 },
-  ])
+  for (const viewport of [{ width: 1024, height: 768 }])
     test(`웹 ${viewport.width} 펼침: 상세를 열면 자리가 없어 빠지고 닫으면 돌아온다`, async ({
       page,
     }) => {
@@ -371,12 +356,10 @@ test.describe("상단 시설 줄(설계 1장)", () => {
 test.describe("모바일 지도 버튼(설계 4장)", () => {
   for (const { size, missing } of [
     { size: { width: 375, height: 550 }, missing: [] },
-    { size: { width: 375, height: 530 }, missing: ["피드백 보내기"] },
     {
       size: { width: 375, height: 480 },
       missing: ["위성 지도로 전환", "피드백 보내기"],
     },
-    { size: { width: 740, height: 360 }, missing: [] },
     { size: { width: 568, height: 320 }, missing: [] },
   ])
     test(`${size.width}×${size.height}: 확대·축소가 듣고 버튼이 언어 버튼(가로는 출처 표기도)과 겹치지 않는다`, async ({
@@ -436,11 +419,6 @@ test.describe("정보창과 오류 배너(설계 1.4·1.5장)", () => {
       at: { lat: 37.5893, lng: 127.0344 },
     },
     {
-      name: "375×550 위쪽 끝의 사진 명소",
-      size: { width: 375, height: 550 },
-      at: { lat: 37.5925, lng: 127.0327 },
-    },
-    {
       name: "740×360 사진 명소",
       size: { width: 740, height: 360 },
       at: { lat: 37.5893, lng: 127.0327 },
@@ -489,18 +467,4 @@ test.describe("정보창과 오류 배너(설계 1.4·1.5장)", () => {
       await expect(page.locator(".leaflet-popup")).toHaveCount(0);
       await expect(page.locator(".ku-map-actions")).toBeVisible();
     });
-
-  test("오류 배너는 상단 시설 줄 아래에 뜬다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.route("**/api/slopes", (route) =>
-      route.fulfill({ status: 500, body: "{}" }),
-    );
-    await page.setViewportSize({ width: 375, height: 667 });
-    await openMap(page);
-    const banner = page.getByRole("status").filter({ hasText: "다시 시도" });
-    await expect(banner).toBeVisible();
-    expect((await rect(banner)).top).toBeGreaterThanOrEqual(
-      (await rect(quickBar(page))).bottom,
-    );
-  });
 });

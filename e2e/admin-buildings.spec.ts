@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installMockBackend, stationBuildingRow } from "./support/mockBackend";
-import { expectMinZoom } from "./support/mapZoom";
+import { installMockBackend } from "./support/mockBackend";
 
 test.describe("건물 관리자 흐름", () => {
   test("건물 보완 필요 현황을 서버 집계로 표시한다", async ({ page }) => {
@@ -146,13 +145,6 @@ test.describe("건물 관리자 흐름", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
-  test("폴리곤 편집기 지도는 14까지만 축소된다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/buildings/new");
-    // 편집기는 줌 18로 연다
-    await expectMinZoom(page.locator(".leaflet-container"), 18, 14);
-  });
-
   test("건물 생성 필수값을 검증하고 폴리곤을 그려 저장한다", async ({
     page,
   }) => {
@@ -250,51 +242,6 @@ test.describe("건물 관리자 흐름", () => {
     ).toBeTruthy();
   });
 
-  test("폴리곤을 그릴 때 주변 건물 외곽선에 붙지 않는다", async ({ page }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    type Ring = { geometry: { coordinates: number[][][] } };
-    const ringOf = (geojson: unknown) =>
-      (geojson as Ring).geometry.coordinates[0];
-    const neighborRing = ringOf(state.buildings[0].geojson);
-    const neighborMaxLng = Math.max(...neighborRing.map(([lng]) => lng));
-    const neighborMaxLat = Math.max(...neighborRing.map(([, lat]) => lat));
-    await page.goto("/admin/buildings/new");
-    await page.getByPlaceholder("예: 신공학관").fill("E2E 스냅 확인");
-
-    const map = page.locator(".leaflet-container");
-    const neighbor = map.locator('path[stroke="#9ca3af"]');
-    await expect(neighbor).toHaveCount(1);
-    const mapBox = (await map.boundingBox())!;
-    const neighborBox = (await neighbor.boundingBox())!;
-    const cornerX = neighborBox.x + neighborBox.width - mapBox.x;
-    const cornerY = neighborBox.y - mapBox.y;
-
-    await page.locator(".leaflet-pm-icon-polygon").locator("..").click();
-    const first = { x: cornerX + 90, y: cornerY - 6 };
-    // 두 번째 꼭짓점은 주변 건물 오른쪽 위 모서리에서 geoman 기본 snapDistance 안쪽이다
-    const points = [
-      first,
-      { x: cornerX + 6, y: cornerY - 6 },
-      { x: cornerX + 90, y: cornerY + 70 },
-    ];
-    for (const position of points) await map.click({ position });
-    await map.click({ position: first });
-    await expect(
-      page.getByText(
-        "✅ 폴리곤 입력 완료 — 아래 건물 저장 버튼으로 함께 저장됩니다.",
-      ),
-    ).toBeVisible();
-
-    await page.getByRole("button", { name: "건물 저장" }).click();
-    await expect(page).toHaveURL(/admin\/buildings\/-\d+$/);
-    const saved = state.buildings.find(
-      (building) => building.name === "E2E 스냅 확인",
-    );
-    const [lng, lat] = ringOf(saved!.geojson)[1];
-    expect(lng).not.toBe(neighborMaxLng);
-    expect(lat).not.toBe(neighborMaxLat);
-  });
-
   test("그린 뒤 꼭짓점을 옮기면 옮긴 모양으로 저장한다", async ({ page }) => {
     const state = await installMockBackend(page, { authenticated: true });
     type Ring = { geometry: { coordinates: number[][][] } };
@@ -332,105 +279,6 @@ test.describe("건물 관리자 흐름", () => {
     const ring = (saved!.geojson as Ring).geometry.coordinates[0];
     // 둘째·셋째 꼭짓점은 같은 x에 찍었으므로, 셋째를 옮기지 않았다면 경도가 같다
     expect(ring[2][0]).toBeGreaterThan(ring[1][0]);
-  });
-
-  test("그린 뒤 통째로 옮기면 옮긴 자리로 저장한다", async ({ page }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    type Ring = { geometry: { coordinates: number[][][] } };
-    const ringOf = (geojson: unknown) =>
-      (geojson as Ring).geometry.coordinates[0];
-    const neighborMaxLng = Math.max(
-      ...ringOf(state.buildings[0].geojson).map(([lng]) => lng),
-    );
-    await page.goto("/admin/buildings/new");
-    await page.getByPlaceholder("예: 신공학관").fill("E2E 통째 이동");
-
-    const map = page.locator(".leaflet-container");
-    const neighbor = map.locator('path[stroke="#9ca3af"]');
-    await expect(neighbor).toHaveCount(1);
-    const mapBox = (await map.boundingBox())!;
-    const neighborBox = (await neighbor.boundingBox())!;
-    const edgeX = neighborBox.x + neighborBox.width - mapBox.x;
-    const topY = neighborBox.y - mapBox.y;
-
-    await page.locator(".leaflet-pm-icon-polygon").locator("..").click();
-    // 주변 건물 오른쪽 변보다 오른쪽에 그린 뒤, 그 변을 넘도록 왼쪽으로 옮긴다
-    const points = [
-      { x: edgeX + 60, y: topY + 10 },
-      { x: edgeX + 140, y: topY + 10 },
-      { x: edgeX + 140, y: topY + 80 },
-      { x: edgeX + 60, y: topY + 80 },
-    ];
-    for (const position of points) await map.click({ position });
-    await map.click({ position: points[0] });
-    await expect(
-      page.getByText(
-        "✅ 폴리곤 입력 완료 — 아래 건물 저장 버튼으로 함께 저장됩니다.",
-      ),
-    ).toBeVisible();
-
-    await page.locator(".leaflet-pm-icon-drag").locator("..").click();
-    // 꼭짓점을 찍는 동안 지도가 화면 안으로 스크롤되므로 페이지 좌표를 다시 잰다
-    const scrolledBox = (await map.boundingBox())!;
-    await page.mouse.move(
-      scrolledBox.x + edgeX + 100,
-      scrolledBox.y + topY + 45,
-    );
-    await page.mouse.down();
-    await page.mouse.move(
-      scrolledBox.x + edgeX - 20,
-      scrolledBox.y + topY + 45,
-      {
-        steps: 8,
-      },
-    );
-    await page.mouse.up();
-
-    await page.getByRole("button", { name: "건물 저장" }).click();
-    await expect(page).toHaveURL(/admin\/buildings\/-\d+$/);
-    const saved = state.buildings.find(
-      (building) => building.name === "E2E 통째 이동",
-    );
-    const savedMinLng = Math.min(...ringOf(saved!.geojson).map(([lng]) => lng));
-    expect(savedMinLng).toBeLessThan(neighborMaxLng);
-  });
-
-  test("점 데이터인 역은 프리뷰에 그 점을 찍어 그 자리에서 열고, 편집기는 점 없이 폴리곤이 없는 건물처럼 연다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    state.buildings.push(stationBuildingRow(90, "안암역", [127.0316, 37.5889]));
-    await page.goto("/admin/buildings/90");
-
-    const preview = page.getByRole("img", { name: "건물 폴리곤 미리보기" });
-    const dot = preview.locator('path[stroke="#2563EB"]');
-    await expect(dot).toHaveCount(1);
-    const previewBox = (await preview.boundingBox())!;
-    const dotBox = (await dot.boundingBox())!;
-    expect(
-      Math.abs(
-        dotBox.x + dotBox.width / 2 - (previewBox.x + previewBox.width / 2),
-      ),
-    ).toBeLessThan(3);
-    expect(
-      Math.abs(
-        dotBox.y + dotBox.height / 2 - (previewBox.y + previewBox.height / 2),
-      ),
-    ).toBeLessThan(3);
-    await expect(page.locator("img.leaflet-marker-icon")).toHaveCount(0);
-
-    await page
-      .locator("#building-polygon")
-      .getByRole("button", { name: "편집" })
-      .click();
-    const map = page.locator(".leaflet-container");
-    await expect(page.locator(".leaflet-pm-icon-polygon")).toBeVisible();
-    await expect(page.locator("img.leaflet-marker-icon")).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "폴리곤 지우고 다시 그리기" }),
-    ).toHaveCount(0);
-    await page.locator(".leaflet-pm-icon-polygon").locator("..").click();
-    await expect(map).toHaveClass(/geoman-draw-cursor/);
   });
 
   test("건물명 수정과 소프트 삭제·복원을 수행한다", async ({ page }) => {

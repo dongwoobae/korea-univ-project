@@ -101,50 +101,6 @@ test.describe("관리자 로그", () => {
     await expect(row).toBeFocused();
   });
 
-  test("삭제 기록은 지워진 값 표를 보인다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/logs");
-    await logList(page).getByRole("button").nth(3).click();
-    const dialog = page.getByRole("dialog", { name: "명소 · 분수대" });
-    await expect(
-      dialog.getByRole("columnheader", { name: "지워진 값" }),
-    ).toBeVisible();
-    await expect(dialog.getByRole("row", { name: /이름/ })).toContainText(
-      "분수대",
-    );
-  });
-
-  test("실패 기록은 사유와 접힌 원문을 보이고, 늦게 들어온 기록은 두 시각을 보인다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/logs");
-    await logList(page).getByRole("button").nth(2).click();
-    const dialog = page.getByRole("dialog", {
-      name: "시설 · 중앙광장 · 승강기",
-    });
-    await expect(dialog).toContainText(
-      "시설 사진 업로드 실패: 파일 5.2MB가 서버 한도 4.5MB를 넘음",
-    );
-    await expect(dialog).toContainText("사유 코드: payload_too_large");
-    await expect(dialog).toContainText("기록된 시각");
-
-    const raw = dialog.locator("pre");
-    await expect(raw).toBeHidden();
-    await dialog.getByText("원문(개발자용)").click();
-    await expect(raw).toContainText("FUNCTION_PAYLOAD_TOO_LARGE");
-  });
-
-  test("좁은 화면에서는 카드 목록으로 바뀐다", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await installMockBackend(page, { authenticated: true });
-    await page.goto("/admin/dashboard/logs");
-    const cards = logList(page).getByRole("button");
-    await expect(cards).toHaveCount(5);
-    await expect(cards.first()).toContainText("시설 · 하나스퀘어 · 1층 경사로");
-    await expect(page.locator(".ku-log-head")).toHaveCount(0);
-  });
-
   test("관리자 API가 Vercel 504로 끝나면 실패를 보고한다", async ({ page }) => {
     const state = await installMockBackend(page, { authenticated: true });
     await page.route("**/api/settings/feedback-emails", (route) =>

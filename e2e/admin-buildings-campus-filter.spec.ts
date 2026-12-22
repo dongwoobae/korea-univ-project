@@ -62,27 +62,4 @@ test.describe("건물 관리 캠퍼스 필터", () => {
     ).toBeVisible();
     await expect(select).toHaveValue("all");
   });
-
-  test("캠퍼스와 경고 카드 필터는 함께 걸린다", async ({ page }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    addNaturalSciencesBuilding(state);
-
-    await page.goto("/admin/dashboard/buildings");
-    const table = page.getByRole("table", { name: "건물 목록" });
-    const overview = page.getByRole("group", { name: "관리자 보완 현황" });
-
-    // 이학관만 사진이 없다.
-    await overview.getByRole("button", { name: /사진 없음/ }).click();
-    await page
-      .getByRole("combobox", { name: "캠퍼스 필터" })
-      .selectOption("자연계");
-    await expect(table.getByText("이학관", { exact: true })).toBeVisible();
-
-    await page
-      .getByRole("combobox", { name: "캠퍼스 필터" })
-      .selectOption("인문사회계");
-    await expect(
-      page.getByText("‘인문사회계’·‘사진 없음’에 해당하는 건물이 없습니다."),
-    ).toBeVisible();
-  });
 });

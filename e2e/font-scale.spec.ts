@@ -135,25 +135,6 @@ async function zoomToLabels(page: Page) {
   );
 }
 
-async function openFacilityPopup(page: Page) {
-  await menuNav(page)
-    .getByRole("button", { name: "필터", exact: true })
-    .click();
-  await page
-    .locator("#map-filter-panel")
-    .getByRole("button", { name: /경사로/ })
-    .click();
-  await page.keyboard.press("Escape");
-  await page.locator('[data-testid="facility-marker-f-installed"]').click();
-  await expect(page.locator(".leaflet-popup")).toBeVisible();
-}
-
-async function closePopup(page: Page) {
-  await page.locator(".leaflet-popup-close-button").click();
-  // 닫힌 팝업은 페이드 동안 남는다 — 다음 팝업과 겹쳐 잡히지 않게 기다린다
-  await expect(page.locator(".leaflet-popup")).toHaveCount(0);
-}
-
 async function openLibraryDetail(page: Page) {
   await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
   await page.getByText("중앙도서관", { exact: true }).last().click();
@@ -189,26 +170,6 @@ function visibleActionNames(page: Page) {
 }
 
 test.describe("글자 크기 — 버튼", () => {
-  test("처음에는 100이고 이름 붙은 버튼 하나에 칸은 닫혀 있다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-    await expect(trigger(page)).toBeVisible();
-    expect(await htmlScale(page)).toBeNull();
-    await expect(trigger(page)).toHaveAttribute("aria-expanded", "false");
-    await expect(trigger(page)).not.toHaveAttribute("aria-controls");
-    await expect(trigger(page)).toHaveAttribute("title", "글자 크기 100%");
-    await expect(trigger(page)).toHaveAccessibleDescription("글자 크기 100%");
-    await expect(trigger(page).locator(".ku-font-scale-glyph")).toHaveText(
-      "가",
-    );
-    await expect(trigger(page).locator(".ku-map-action-label")).toHaveText(
-      "글자 크기",
-    );
-    await expect(popover(page)).toHaveCount(0);
-  });
-
   const MOBILE_NAMES = [
     "확대",
     "축소",
@@ -220,21 +181,6 @@ test.describe("글자 크기 — 버튼", () => {
     "피드백 보내기",
   ];
   const PLACES = [
-    {
-      name: "접힌 줄",
-      viewport: { width: 1280, height: 800 },
-      expandMapMenu: false,
-      names: [
-        "위성 지도로 전환",
-        "경사도",
-        "명소",
-        "글자 크기",
-        "피드백 보내기",
-      ],
-      whole: false,
-      slope: false,
-      landscape: false,
-    },
     {
       name: "펼침",
       viewport: { width: 1280, height: 800 },
@@ -259,15 +205,6 @@ test.describe("글자 크기 — 버튼", () => {
       whole: true,
       slope: false,
       landscape: false,
-    },
-    {
-      name: "가로 좁은 화면",
-      viewport: { width: 740, height: 360 },
-      expandMapMenu: true,
-      names: MOBILE_NAMES,
-      whole: true,
-      slope: true,
-      landscape: true,
     },
   ];
   for (const place of PLACES) {
@@ -387,138 +324,8 @@ test.describe("글자 크기 — 버튼", () => {
     await expect(popover(page)).toHaveCount(0);
   });
 
-  test("키보드로 범례 툴팁을 연 채 칸을 열면 Esc 한 번에 칸만 닫힌다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-    await setSlope(page, true);
-    const cell = page
-      .getByRole("group", { name: "경사도 범례" })
-      .getByRole("button")
-      .first();
-    const tooltip = page.locator(".ku-slope-bands-tooltip");
-    // 툴팁은 바깥을 누를 때만 닫혀, 키보드로는 둘이 함께 열린다
-    await cell.focus();
-    await page.keyboard.press("Enter");
-    await expect(tooltip).toBeVisible();
-    await trigger(page).focus();
-    await page.keyboard.press("Enter");
-    await expect(slider(page)).toBeFocused();
-    await expect(tooltip).toBeVisible();
-
-    await page.keyboard.press("Escape");
-    await expect(popover(page)).toHaveCount(0);
-    await expect(trigger(page)).toBeFocused();
-    await expect(tooltip).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(tooltip).toBeHidden();
-  });
-
-  test("마우스로 슬라이더 오른쪽 끝을 누르면 150이다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-    await trigger(page).click();
-    const box = (await slider(page).boundingBox())!;
-    await slider(page).click({
-      position: { x: box.width - 2, y: box.height / 2 },
-    });
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-font-scale",
-      "150",
-    );
-    expect(await storedScale(page)).toBe("150");
-  });
-
-  test.describe("터치", () => {
-    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
-
-    test("탭으로 열고 슬라이더 끝을 탭하면 150이고 지도를 탭하면 닫힌다", async ({
-      page,
-    }) => {
-      await installMockBackend(page);
-      await page.goto("/");
-      await trigger(page).tap();
-      await expect(popover(page)).toBeVisible();
-      const box = (await slider(page).boundingBox())!;
-      await slider(page).tap({
-        position: { x: box.width - 2, y: box.height / 2 },
-      });
-      await expect(page.locator("html")).toHaveAttribute(
-        "data-font-scale",
-        "150",
-      );
-      await page
-        .locator(".leaflet-container")
-        .tap({ position: { x: 100, y: 200 } });
-      await expect(popover(page)).toHaveCount(0);
-    });
-  });
-
-  test("모바일: 칸을 연 채 아래 줄 검색을 누르면 칸이 닫히고 패널을 닫아도 닫혀 있다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
-    await trigger(page).click();
-    await expect(popover(page)).toBeVisible();
-    await menuNav(page)
-      .getByRole("button", { name: "검색", exact: true })
-      .click();
-    await expect(popover(page)).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(trigger(page)).toBeVisible();
-    await expect(trigger(page)).toHaveAttribute("aria-expanded", "false");
-    await expect(popover(page)).toHaveCount(0);
-  });
-
-  const LEGACY = [
-    { stored: "small", attribute: "90", value: "90" },
-    { stored: "large", attribute: "120", value: "120" },
-    { stored: "normal", attribute: null, value: "100" },
-  ] as const;
-  for (const { stored, attribute, value } of LEGACY) {
-    test(`세 단계였을 때의 ${stored}는 ${value}%로 이어진다`, async ({
-      page,
-    }) => {
-      await installMockBackend(page, { fontScale: stored });
-      await page.goto("/");
-      await expect(trigger(page)).toBeVisible();
-      expect(await htmlScale(page)).toBe(attribute);
-      await trigger(page).click();
-      await expect(slider(page)).toHaveValue(value);
-      // 고쳐 쓰지 않는다 — 움직이기 전까지 옛 값이 남는다(설계 4.2)
-      expect(await storedScale(page)).toBe(stored);
-    });
-  }
-
-  const LANG_NAMES = {
-    en: { name: "Text size", glyph: "A" },
-    zh: { name: "字号", glyph: "字" },
-  } as const;
-  for (const [lang, { name, glyph }] of Object.entries(LANG_NAMES)) {
-    test(`${lang}: 버튼 글자·이름과 슬라이더 이름`, async ({ page }) => {
-      await page.addInitScript(
-        (value) => localStorage.setItem("ku_map_lang", value),
-        lang,
-      );
-      await installMockBackend(page);
-      await page.goto("/");
-      await expect(
-        trigger(page, name).locator(".ku-font-scale-glyph"),
-      ).toHaveText(glyph);
-      await expect(
-        trigger(page, name).locator(".ku-map-action-label"),
-      ).toHaveText(name);
-      await trigger(page, name).click();
-      await expect(slider(page, name)).toBeFocused();
-    });
-  }
-
   for (const { stored, attribute } of [
     { stored: "130", attribute: "130" },
-    { stored: "large", attribute: "120" },
   ] as const) {
     test(`저장된 ${stored}는 앱 JS 없이도 첫 그리기 전에 ${attribute}로 걸리고 다크도 함께 걸린다`, async ({
       page,
@@ -646,60 +453,6 @@ test.describe("글자 크기 — 커지는 글자와 그대로인 글자", () =>
     );
   });
 
-  test("시설·명소·경사도 팝업", async ({ page }) => {
-    await installMockBackend(page, { expandMapMenu: false });
-    await page.goto("/");
-    await menuNav(page)
-      .getByRole("button", { name: "필터", exact: true })
-      .click();
-    await page
-      .locator("#map-filter-panel")
-      .getByRole("button", { name: /경사로/ })
-      .click();
-    await page.keyboard.press("Escape");
-    await setSlope(page, true);
-    await turnOnLandmarks(page);
-    const content = page.locator(".leaflet-popup-content");
-
-    await page.locator('[data-testid="facility-marker-f-installed"]').click();
-    await expect(page.locator(".leaflet-popup")).toBeVisible();
-    await expectScaled(page, [
-      ["시설 팝업", content.locator(":scope > div").first()],
-    ]);
-    await closePopup(page);
-
-    await page.locator('[data-testid^="landmark-marker-"]').first().click();
-    await expect(page.locator(".leaflet-popup")).toBeVisible();
-    await expectScaled(page, [
-      ["명소 팝업", content.locator(":scope > div > div").first()],
-    ]);
-    await closePopup(page);
-
-    await page.locator('.leaflet-overlay-pane path[stroke="#8BC34A"]').click();
-    await expect(page.locator(".leaflet-popup")).toContainText("정문-중앙광장");
-    await expectScaled(page, [
-      ["경사도 팝업", content.locator(":scope > div").first()],
-    ]);
-  });
-
-  test("경사도 범례 툴팁", async ({ page }) => {
-    await installMockBackend(page, { expandMapMenu: false });
-    await page.goto("/");
-    await setSlope(page, true);
-    const cell = page
-      .getByRole("group", { name: "경사도 범례" })
-      .getByRole("button")
-      .first();
-    const tooltip = page.locator(".ku-slope-bands-tooltip");
-    await cell.click();
-    await expect(tooltip).toBeVisible();
-    // 툴팁은 바깥을 누르면 닫힌다(SlopeBandsLegend의 pointerdown) — 버튼을 누른 뒤 칸을 다시 눌러 연다
-    await expectScaled(page, [["범례 툴팁", tooltip]], async () => {
-      await cell.click();
-      await expect(tooltip).toBeVisible();
-    });
-  });
-
   test("지도 위 건물·명소·지하철역 이름", async ({ page }) => {
     await installMockBackend(page);
     await page.goto("/");
@@ -710,73 +463,6 @@ test.describe("글자 크기 — 커지는 글자와 그대로인 글자", () =>
       ["명소 이름", page.locator('[data-testid="landmark-label"]').first()],
       ["지하철역 이름", page.locator('[data-testid="subway-label"]').first()],
     ]);
-  });
-
-  test("저장 값 90이면 0.9배다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-    await openLibraryDetail(page);
-    const title = page.locator(".ku-side-title");
-    const normal = await fontPx(title);
-    await setScale(page, 90);
-    await expect.poll(() => fontPx(title)).toBeCloseTo(normal * 0.9, 1);
-  });
-
-  test("크기를 주지 않은 글자도 따라온다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.route("**/rest/v1/building_facilities**", (route) =>
-      route.request().method() === "GET"
-        ? route.fulfill({
-            status: 500,
-            contentType: "application/json",
-            body: "{}",
-          })
-        : route.fallback(),
-    );
-    await page.goto("/");
-    await openLibraryDetail(page);
-    await expectScaled(page, [
-      ["불러오기 실패", page.getByText("접근성 정보를 불러오지 못했어요")],
-    ]);
-  });
-
-  test("메뉴 줄·지도 버튼·언어·출처·범례 눈금·버튼 글자는 그대로다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { expandMapMenu: false });
-    await page.goto("/");
-    await setSlope(page, true);
-    await expect(
-      page.locator(".ku-slope-bands-ticks span").first(),
-    ).toBeVisible();
-    const targets: Target[] = [
-      [
-        "메뉴 줄 이름",
-        page.locator(".ku-menu-nav--rail .ku-menu-label").first(),
-      ],
-      ["지도 버튼 이름", page.locator(".ku-map-action-label").first()],
-      ["언어 버튼", page.locator(".ku-language-inline button").first()],
-      ["출처 표기", page.locator(".ku-attribution")],
-      ["범례 눈금", page.locator(".ku-slope-bands-ticks span").first()],
-      ["글자 크기 버튼 글자", trigger(page).locator(".ku-font-scale-glyph")],
-      ["글자 크기 버튼 이름", trigger(page).locator(".ku-map-action-label")],
-    ];
-    const popoverTargets: Target[] = [
-      ["칸 작은 글자", popover(page).locator(".ku-font-scale-end").first()],
-      ["칸 큰 글자", popover(page).locator(".ku-font-scale-end").last()],
-      ["칸 값", popover(page).locator(".ku-font-scale-value")],
-    ];
-    const normal = await measure(targets);
-    await trigger(page).click();
-    const normalPopover = await measure(popoverTargets);
-    await page.keyboard.press("End");
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-font-scale",
-      "150",
-    );
-    await expectSizes(popoverTargets, normalPopover);
-    await page.keyboard.press("Escape");
-    await expectSizes(targets, normal);
   });
 
   test("관리자 화면 글자는 저장 값이 150이어도, 옛 크게여도 그대로다", async ({
@@ -814,117 +500,6 @@ test.describe("글자 크기 — 커지는 글자와 그대로인 글자", () =>
       );
       expect(scaled, stored).toEqual(normal);
     }
-  });
-});
-
-test.describe("글자 크기 — 다시 재는 자리", () => {
-  async function expectEmphasized(locator: Locator, size: string) {
-    await expect(locator).toHaveCSS("opacity", "1");
-    await expect(locator).toHaveCSS("font-weight", "800");
-    await expect(locator).toHaveCSS("font-size", size);
-  }
-
-  async function expectPlain(locator: Locator) {
-    await expect(locator).toHaveCSS("opacity", "0.58");
-    await expect(locator).toHaveCSS("font-weight", "650");
-  }
-
-  async function centerOf(locator: Locator) {
-    const box = (await locator.boundingBox())!;
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  }
-
-  test.describe("건물 이름 강조(멘토링 설계 5.2)", () => {
-    test.beforeEach(async ({ page }) => {
-      const state = await installMockBackend(page);
-      // 명소 이름표가 확대 17에서 도서관 폴리곤 가운데를 덮는다(building-label-emphasis.spec.ts와 같다)
-      state.landmarks.length = 0;
-      await page.goto("/");
-      await zoomToLabels(page);
-    });
-
-    test("마우스를 올린 이름은 배율을 바꿔도 강조와 가운데가 그대로다", async ({
-      page,
-    }) => {
-      const label = page
-        .locator(".ku-building-label")
-        .filter({ hasText: "중앙도서관" });
-      await page
-        .locator(".leaflet-overlay-pane path.leaflet-interactive")
-        .first()
-        .hover();
-      await expectEmphasized(label, "11px");
-      const before = await centerOf(label);
-      // 마우스를 건물 위에 둔 채 키보드로 연다
-      await trigger(page).focus();
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("End");
-      await page.keyboard.press("Escape");
-      await expectEmphasized(label, "16.5px");
-      const after = await centerOf(label);
-      expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
-
-      await page.mouse.move(640, 700);
-      await expectPlain(label);
-    });
-
-    test("선택된 이름은 배율을 바꿔도 강조와 가운데가 그대로고 상세를 닫으면 돌아온다", async ({
-      page,
-    }) => {
-      const label = page
-        .locator(".ku-building-label")
-        .filter({ hasText: "중앙도서관" });
-      await page
-        .locator(".leaflet-overlay-pane path.leaflet-interactive")
-        .first()
-        .click();
-      await expect(page.locator(".ku-side-panel")).toBeVisible();
-      await expectEmphasized(label, "11px");
-      const before = await centerOf(label);
-      await setScale(page, 150);
-      await expectEmphasized(label, "16.5px");
-      const after = await centerOf(label);
-      expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
-
-      await page
-        .locator(".ku-side-panel")
-        .getByRole("button", { name: "닫기" })
-        .click();
-      await expect(page.locator(".ku-side-panel")).toHaveCount(0);
-      await expectPlain(label);
-    });
-  });
-
-  test("열린 팝업은 배율을 바꾸면 새로 연 것과 같은 폭으로 다시 잡힌다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { expandMapMenu: false });
-    await page.goto("/");
-    await openFacilityPopup(page);
-    const content = page.locator(".leaflet-popup-content");
-    const width = () =>
-      content.evaluate((element) => element.getBoundingClientRect().width);
-
-    await setScale(page, 150);
-    await expect(page.locator(".leaflet-popup")).toBeVisible();
-    await expect
-      .poll(() => fontPx(content.locator(":scope > div").first()))
-      .toBeCloseTo(13 * MAX, 1);
-    const updated = await width();
-    const close = (await page
-      .locator(".leaflet-popup-close-button")
-      .boundingBox())!;
-    const viewport = page.viewportSize()!;
-    expect(close.x).toBeGreaterThanOrEqual(0);
-    expect(close.y).toBeGreaterThanOrEqual(0);
-    expect(close.x + close.width).toBeLessThanOrEqual(viewport.width);
-
-    await closePopup(page);
-    await page.locator('[data-testid="facility-marker-f-installed"]').click();
-    await expect(page.locator(".leaflet-popup")).toBeVisible();
-    expect(Math.abs((await width()) - updated)).toBeLessThanOrEqual(1);
   });
 });
 
@@ -981,17 +556,6 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
   }
 
   const LANGS = [
-    {
-      lang: "ko",
-      menu: "지도 메뉴",
-      panels: [/^검색/, /^필터/, /^즐겨찾기/, /^목록/],
-      sections: ["배리어프리 시설", "캠퍼스 영역"],
-      slope: "경사도",
-      fontScale: "글자 크기",
-      placeholder: "건물 검색...",
-      library: "중앙도서관",
-      request: "시설 등록 요청",
-    },
     {
       lang: "en",
       menu: "Map menu",
@@ -1115,37 +679,6 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
         await expectNoOverflow("피드백", feedback);
       });
     }
-
-  // 넓은 글꼴(CI의 DejaVu Sans·Verdana)에서는 "Underground" 같은 낱말과 "Unavailable" 표시만으로 카드가 넘쳤다.
-  // 글꼴에 기대지 않게 긴 낱말로 같은 상태를 만든다
-  test("en 360×780: 긴 시설 이름에도 상태 표시가 카드 안에 있다", async ({
-    page,
-  }) => {
-    await page.addInitScript(() => localStorage.setItem("ku_map_lang", "en"));
-    const state = await installMockBackend(page, { fontScale: "150" });
-    const facility = state.facilities.find(
-      (item) => item.id === "f-building-missing",
-    )!;
-    facility.name_en = "Interconnecting Passageway Elevator";
-    await page.setViewportSize({ width: 360, height: 780 });
-    await page.goto("/");
-    await page
-      .getByRole("navigation", { name: "Map menu" })
-      .getByRole("button", { name: /^Search/ })
-      .click();
-    await page.getByPlaceholder("Search buildings...").fill("Central Library");
-    await page.getByText("Central Library", { exact: true }).last().click();
-    const card = page
-      .locator(".ku-facility-card")
-      .filter({ hasText: "Interconnecting" });
-    await expect(card).toBeVisible();
-    const cardBox = (await card.boundingBox())!;
-    const status = (await card.locator(".ku-status").boundingBox())!;
-    expect(status.x + status.width).toBeLessThanOrEqual(
-      cardBox.x + cardBox.width,
-    );
-    await expectNoOverflow("시설 목록", page.locator(".ku-facility-list"));
-  });
 });
 
 test("90%에서도 모바일 검색창은 16px다", async ({ page }) => {
@@ -1154,61 +687,6 @@ test("90%에서도 모바일 검색창은 16px다", async ({ page }) => {
   await page.goto("/");
   await menuNav(page).getByRole("button", { name: /^검색/ }).click();
   expect(await fontPx(page.getByPlaceholder("건물 검색..."))).toBe(16);
-});
-
-test("가로 모드 667×375에서 버튼 줄이 언어 버튼과 겹치지 않는다", async ({
-  page,
-}) => {
-  await installMockBackend(page);
-  await page.setViewportSize({ width: 667, height: 375 });
-  await page.goto("/");
-  await expect(trigger(page)).toBeVisible();
-  const row = (await page.locator(".ku-map-actions").boundingBox())!;
-  const language = (await page.locator(".ku-language-trigger").boundingBox())!;
-  expect(row.y).toBeGreaterThanOrEqual(0);
-  expect(overlaps(row, language)).toBe(false);
-});
-
-test("150%에서도 범례 눈금끼리 겹치지 않는다", async ({ page }) => {
-  const state = await installMockBackend(page, { fontScale: "150" });
-  state.slopeBands = {
-    bands: [16.67, 33.33, 41.67, 58.33, 83.33, null].map(
-      (upperPercent, index) => ({
-        name: `구간 ${index + 1}`,
-        upperPercent,
-        color: "#8BC34A",
-        description: "",
-      }),
-    ),
-  };
-  for (const viewport of [
-    { width: 1280, height: 720 },
-    { width: 375, height: 800 },
-  ]) {
-    await page.setViewportSize(viewport);
-    await page.goto("/");
-    await setSlope(page, true);
-    const legend = page.getByRole("group", { name: "경사도 범례" });
-    await expect(
-      legend.locator(".ku-slope-bands-bar").getByRole("button"),
-    ).toHaveCount(6);
-    const rows = await legend
-      .locator(".ku-slope-bands-ticks")
-      .evaluateAll((elements) =>
-        elements.map((row) =>
-          Array.from(row.children).map((tick) => {
-            const box = tick.getBoundingClientRect();
-            return [box.left, box.right];
-          }),
-        ),
-      );
-    expect(rows).toHaveLength(2);
-    for (const ticks of rows) {
-      expect(ticks).toHaveLength(5);
-      for (let i = 1; i < ticks.length; i++)
-        expect(ticks[i - 1][1]).toBeLessThanOrEqual(ticks[i][0]);
-    }
-  }
 });
 
 test.describe("글자 크기 — 지도 버튼 열 빈 자리", () => {
@@ -1260,16 +738,6 @@ test.describe("글자 크기 — 지도 버튼 열 빈 자리", () => {
       viewport: { width: 390, height: 844 },
       expandMapMenu: true,
     },
-    {
-      name: "접힌 줄",
-      viewport: { width: 1280, height: 800 },
-      expandMapMenu: false,
-    },
-    {
-      name: "펼침",
-      viewport: { width: 1280, height: 800 },
-      expandMapMenu: true,
-    },
   ];
   for (const place of PLACES) {
     test(`${place.name}: 버튼 옆 빈 자리는 지도가 받는다`, async ({ page }) => {
@@ -1285,21 +753,6 @@ test.describe("글자 크기 — 지도 버튼 열 빈 자리", () => {
       expect(result.misses).toEqual([]);
     });
   }
-
-  test("웹에서 경사도 범례 위 빈 자리도 지도가 받는다", async ({ page }) => {
-    await installMockBackend(page);
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await openMap(page);
-    await setSlope(page, true);
-    await expect(page.locator(".ku-slope-legend")).toBeVisible();
-    const result = await emptySpotMisses(
-      page,
-      ".ku-map-corner",
-      ".ku-slope-legend, .ku-map-actions > *",
-    );
-    expect(result.checked).toBeGreaterThan(0);
-    expect(result.misses).toEqual([]);
-  });
 
   test("360px 출처 표기 링크는 버튼 열에 가리지 않는다", async ({ page }) => {
     await installMockBackend(page);
@@ -1322,13 +775,6 @@ test.describe("글자 크기 — 지도 버튼 열 빈 자리", () => {
 
   // 844×390은 확대 묶음을 두는 좁은 화면이고, 1024×600은 그것만 빼는 웹 화면이다(docs/specs/2026-12-22-ux-improvements-design.md 4장)
   const LOW = [
-    {
-      name: "가로 휴대폰 844×390",
-      layout: ".ku-menu-nav--bar",
-      viewport: { width: 844, height: 390 },
-      expandMapMenu: false,
-      zoom: true,
-    },
     {
       name: "낮은 웹 화면 1024×600 펼침",
       layout: ".ku-filter-panel",

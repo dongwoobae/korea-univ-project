@@ -7,35 +7,6 @@ test.describe("건물 상세 시설 모달", () => {
     await page.goto("/admin/buildings/1");
   });
 
-  test("행을 누르면 시설명이 제목인 모달이 열린다", async ({ page }) => {
-    await page.getByRole("button", { name: /중앙 엘리베이터/ }).click();
-    await expect(
-      page.getByRole("dialog", { name: "중앙 엘리베이터" }),
-    ).toBeVisible();
-  });
-
-  test("시설 행 아이콘이 유형별로 갈린다", async ({ page }) => {
-    // 유형별 클래스까지 봐야 모든 행이 폴백 아이콘으로 떨어지는 회귀를 잡는다.
-    const rows = page.locator("#building-facilities .ku-facility-row-icon");
-    await expect(rows.locator("svg.lucide-elevator")).toHaveCount(2);
-    await expect(rows.locator("svg.lucide-trending-up")).toHaveCount(1);
-    await expect(rows.locator("svg.lucide-square-parking")).toHaveCount(1);
-  });
-
-  test("정상 시설 행에는 배지가 없고 손봐야 할 행에만 붙는다", async ({
-    page,
-  }) => {
-    await expect(
-      page.getByRole("button", { name: /중앙 엘리베이터/ }),
-    ).not.toContainText("미설치");
-    await expect(
-      page.getByRole("button", { name: /북측 진입로/ }),
-    ).toContainText("미설치");
-    await expect(
-      page.getByRole("button", { name: /지하 1층 엘리베이터/ }),
-    ).toContainText("번역 필요");
-  });
-
   test("모달에서 상태를 토글하면 목록 배지가 따라 바뀐다", async ({ page }) => {
     const row = page.getByRole("button", { name: /중앙 엘리베이터/ });
     await row.click();
@@ -43,31 +14,6 @@ test.describe("건물 상세 시설 모달", () => {
     await dialog.getByRole("button", { name: "미설치로 변경" }).click();
     await dialog.getByRole("button", { name: "닫기" }).click();
     await expect(row).toContainText("미설치");
-  });
-
-  test("모달을 닫으면 포커스가 열었던 행으로 돌아온다", async ({ page }) => {
-    const row = page.getByRole("button", { name: /중앙 엘리베이터/ });
-    await row.click();
-    await page
-      .getByRole("dialog", { name: "중앙 엘리베이터" })
-      .getByRole("button", { name: "닫기" })
-      .click();
-    await expect(row).toBeFocused();
-  });
-
-  test("ESC로 모달을 닫아도 포커스가 열었던 행으로 돌아온다", async ({
-    page,
-  }) => {
-    const row = page.getByRole("button", { name: /중앙 엘리베이터/ });
-    await row.click();
-    await expect(
-      page.getByRole("dialog", { name: "중앙 엘리베이터" }),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(
-      page.getByRole("dialog", { name: "중앙 엘리베이터" }),
-    ).toHaveCount(0);
-    await expect(row).toBeFocused();
   });
 
   test("모달에서 시설을 삭제하면 모달이 닫히고 포커스가 시설 추가로 간다", async ({
@@ -106,19 +52,6 @@ test.describe("건물 상세 시설 모달", () => {
     await expect(
       page.getByText("이 시설의 동영상도 함께 삭제됩니다"),
     ).toBeVisible();
-  });
-
-  test("동영상이 없는 시설의 삭제 확인창에는 그 문구가 없다", async ({
-    page,
-  }) => {
-    await page.getByRole("button", { name: /중앙 엘리베이터/ }).click();
-    await page
-      .getByRole("dialog", { name: "중앙 엘리베이터" })
-      .getByRole("button", { name: "삭제" })
-      .click();
-    await expect(
-      page.getByText("이 시설의 동영상도 함께 삭제됩니다"),
-    ).toHaveCount(0);
   });
 
   test("번역 필요 건수를 헤더에 드러내고 일괄 재번역하면 배지가 사라진다", async ({

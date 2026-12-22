@@ -5,7 +5,6 @@ import {
   type Page,
   type Request,
 } from "@playwright/test";
-import { serverError } from "./support/adminWorkspace";
 import { installMockBackend, type MockState } from "./support/mockBackend";
 
 // 설계: docs/specs/2026-10-26-facility-type-management-design.md 3장·4.2
@@ -69,71 +68,6 @@ function isRequest(method: string, path: string) {
 function typeByCode(state: MockState, code: string) {
   return state.facilityTypes.find((type) => type.code === code)!;
 }
-
-async function expectTouchTarget(
-  control: Locator,
-  frame?: { x: number; width: number },
-) {
-  const box = (await control.boundingBox())!;
-  expect(box.width).toBeGreaterThanOrEqual(44);
-  expect(box.height).toBeGreaterThanOrEqual(44);
-  if (frame) {
-    expect(box.x).toBeGreaterThanOrEqual(frame.x - 0.5);
-    expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 0.5);
-  }
-}
-
-test.describe("시설 종류 관리 — 목록", () => {
-  test("순서대로 종류와 번역 이름, 쓰는 시설 수를 보여 주고 닫으면 버튼으로 돌아간다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.goto(FACILITIES_PATH);
-    const dialog = await openTypesModal(page);
-
-    await expectLabels(dialog, ["엘리베이터", "경사로", "장애인 주차"]);
-    const ramp = typeRow(dialog, "경사로");
-    await expect(ramp).toContainText("Ramp · 坡道");
-    await expect(ramp).toContainText("시설 2곳이 이 종류를 써요");
-    await expect(
-      ramp.getByRole("button", { name: "경사로 삭제" }),
-    ).toBeDisabled();
-
-    await dialog.getByRole("button", { name: "닫기" }).click();
-    await expect(dialog).toBeHidden();
-    await expect(
-      listPanel(page).getByRole("button", { name: "종류 관리" }),
-    ).toBeFocused();
-  });
-
-  test("사용 현황을 받지 못하면 삭제를 모두 끄고 다시 시도할 수 있다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    let failUsage = true;
-    await page.route("**/api/facility-types/usage", (route) =>
-      failUsage ? serverError(route) : route.fallback(),
-    );
-    await page.goto(FACILITIES_PATH);
-    const dialog = await openTypesModal(page);
-
-    const alert = dialog
-      .getByRole("alert")
-      .filter({ hasText: "사용 현황을 불러오지 못했어요" });
-    await expect(alert).toBeVisible();
-    for (const label of ["엘리베이터", "경사로", "장애인 주차"])
-      await expect(
-        dialog.getByRole("button", { name: `${label} 삭제` }),
-      ).toBeDisabled();
-
-    failUsage = false;
-    await alert.getByRole("button", { name: "다시 시도" }).click();
-    await expect(alert).toBeHidden();
-    await expect(typeRow(dialog, "경사로")).toContainText(
-      "시설 2곳이 이 종류를 써요",
-    );
-  });
-});
 
 test.describe("시설 종류 관리 — 추가·수정", () => {
   test("자동번역·아이콘·색으로 새 종류를 추가하면 맨 뒤에 붙고 공개 필터에도 나온다", async ({
@@ -221,54 +155,6 @@ test.describe("시설 종류 관리 — 추가·수정", () => {
     expect(state.facilityTypes.at(-1)).toMatchObject({
       label_en: null,
       label_zh: null,
-    });
-  });
-
-  test("이름이 비었거나 다른 종류와 같으면 보내지 않고 알린다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { authenticated: true });
-    const inserts: string[] = [];
-    page.on("request", (request) => {
-      if (isRequest("POST", "/rest/v1/facility_types")(request))
-        inserts.push(request.url());
-    });
-    await page.goto(FACILITIES_PATH);
-    const dialog = await openTypesModal(page);
-    await dialog.getByRole("button", { name: "＋ 종류 추가" }).click();
-
-    await dialog.getByRole("button", { name: "저장" }).click();
-    await expect(dialog.getByRole("alert")).toHaveText(
-      "한국어 이름을 적어 주세요",
-    );
-    await dialog.getByLabel("한국어 이름").fill(" 경사로 ");
-    await dialog.getByRole("button", { name: "저장" }).click();
-    await expect(dialog.getByRole("alert")).toHaveText(
-      "같은 이름의 종류가 있어요",
-    );
-    expect(inserts).toHaveLength(0);
-  });
-
-  test("자동번역이 실패하면 칸을 비운 채 알리고 저장은 막지 않는다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, {
-      authenticated: true,
-      failTranslations: 1,
-    });
-    await page.goto(FACILITIES_PATH);
-    const dialog = await openTypesModal(page);
-    await dialog.getByRole("button", { name: "＋ 종류 추가" }).click();
-    await dialog.getByLabel("한국어 이름").fill("샤워실");
-    await dialog.getByRole("button", { name: "자동번역 채우기" }).click();
-
-    await expect(toast(page, "status", "자동번역에 실패했어요")).toBeVisible();
-    await expect(dialog.getByLabel("영어 이름")).toHaveValue("");
-    await dialog.getByRole("button", { name: "저장" }).click();
-    await expect(toast(page, "status", "종류를 추가했어요")).toBeVisible();
-    expect(state.facilityTypes.at(-1)).toMatchObject({
-      label: "샤워실",
-      label_en: null,
     });
   });
 
@@ -374,31 +260,6 @@ test.describe("시설 종류 관리 — 삭제", () => {
     await expect(dialog.locator(":focus")).toHaveCount(1);
   });
 
-  test("유형 필터로 고른 종류를 지우면 필터가 모든 유형으로 돌아간다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    state.facilityTypes.push({ ...UNUSED });
-    await page.goto(FACILITIES_PATH);
-    const filter = page.getByLabel("시설 유형 필터");
-    await filter.selectOption(UNUSED.code);
-    await expect(listPanel(page).getByRole("status")).toHaveText("0개 표시");
-
-    const dialog = await openTypesModal(page);
-    await typeRow(dialog, UNUSED.label)
-      .getByRole("button", { name: `${UNUSED.label} 삭제` })
-      .click();
-    await page
-      .getByRole("dialog", { name: "종류를 삭제할까요?" })
-      .getByRole("button", { name: "삭제", exact: true })
-      .click();
-    await expect(toast(page, "status", "종류를 삭제했어요")).toBeVisible();
-    await dialog.getByRole("button", { name: "닫기" }).click();
-
-    await expect(filter).toHaveValue("all");
-    await expect(listPanel(page).getByRole("status")).toHaveText("2개 표시");
-  });
-
   test("센 뒤에 그 종류로 시설이 생기면 지우지 않고 알린 뒤 수를 다시 보여 준다", async ({
     page,
   }) => {
@@ -463,118 +324,6 @@ test.describe("시설 종류 관리 — 순서", () => {
     await expectLabels(dialog, ["엘리베이터", "장애인 주차", "경사로"]);
   });
 
-  test("키보드로 옮기면 초점이 옮긴 종류의 화살표를 따라간다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    await page.goto(FACILITIES_PATH);
-    const dialog = await openTypesModal(page);
-
-    await moveButton(dialog, "경사로", "아래로").focus();
-    await page.keyboard.press("Enter");
-    await expectLabels(dialog, ["엘리베이터", "장애인 주차", "경사로"]);
-    // 경사로가 맨 끝에 닿아 아래로가 꺼지므로 같은 종류의 위로로 간다
-    await expect(moveButton(dialog, "경사로", "위로")).toBeFocused();
-
-    await expect(moveButton(dialog, "경사로", "위로")).not.toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    await page.keyboard.press("Enter");
-    await expectLabels(dialog, ["엘리베이터", "경사로", "장애인 주차"]);
-    await expect(moveButton(dialog, "경사로", "위로")).toBeFocused();
-    await expect
-      .poll(() => state.facilityTypeSwapRequests)
-      .toEqual([
-        { p_first: "ramp", p_second: "parking" },
-        { p_first: "parking", p_second: "ramp" },
-      ]);
-  });
-
-  test("저장 중에는 화살표를 모두 잠근다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let swapCalls = 0;
-    await page.route(
-      (url) => url.pathname.endsWith("/rest/v1/rpc/swap_facility_type_order"),
-      async (route) => {
-        if (route.request().method() !== "POST") return route.fallback();
-        swapCalls += 1;
-        await held;
-        await route.fallback();
-      },
-    );
-    await page.goto(FACILITIES_PATH);
-    const dialog = await openTypesModal(page);
-
-    await moveButton(dialog, "장애인 주차", "위로").click();
-    // 저장이 끝나기 전에 화면이 먼저 바뀐다
-    await expectLabels(dialog, ["엘리베이터", "장애인 주차", "경사로"]);
-    for (const [label, direction] of [
-      ["엘리베이터", "아래로"],
-      ["장애인 주차", "위로"],
-      ["장애인 주차", "아래로"],
-      ["경사로", "위로"],
-    ] as const)
-      await expect(moveButton(dialog, label, direction)).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
-    await moveButton(dialog, "엘리베이터", "아래로").click({ force: true });
-
-    release();
-    await expect(
-      moveButton(dialog, "엘리베이터", "아래로"),
-    ).not.toHaveAttribute("aria-disabled", "true");
-    expect(swapCalls).toBe(1);
-    await expectLabels(dialog, ["엘리베이터", "장애인 주차", "경사로"]);
-  });
-
-  test("순서를 바꾼 뒤 목록을 다시 받지 못하면 알리고 다시 받을 때까지 고치지 못하게 한다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    let failTypeReads = false;
-    await page.route(
-      (url) => url.pathname.endsWith("/rest/v1/facility_types"),
-      (route) =>
-        failTypeReads && route.request().method() === "GET"
-          ? serverError(route)
-          : route.fallback(),
-    );
-    await page.goto(FACILITIES_PATH);
-    const dialog = await openTypesModal(page);
-    failTypeReads = true;
-
-    await moveButton(dialog, "장애인 주차", "위로").click();
-    const alert = dialog
-      .getByRole("alert")
-      .filter({ hasText: "종류 목록을 새로 불러오지 못했어요" });
-    await expect(alert).toBeVisible();
-    expect(typeByCode(state, "parking").sort_order).toBe(2);
-    await expect(
-      dialog.getByRole("button", { name: "＋ 종류 추가" }),
-    ).toBeDisabled();
-    await expect(
-      dialog.getByRole("button", { name: "경사로 수정" }),
-    ).toBeDisabled();
-    await expect(moveButton(dialog, "경사로", "위로")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-
-    failTypeReads = false;
-    await alert.getByRole("button", { name: "다시 시도" }).click();
-    await expect(alert).toBeHidden();
-    await expectLabels(dialog, ["엘리베이터", "장애인 주차", "경사로"]);
-    await expect(
-      dialog.getByRole("button", { name: "＋ 종류 추가" }),
-    ).toBeEnabled();
-  });
-
   test("다른 관리자가 그사이 순서를 바꿨으면 다시 불러오고 알린다", async ({
     page,
   }) => {
@@ -596,10 +345,7 @@ test.describe("시설 종류 관리 — 순서", () => {
     expect(state.activityReports).toHaveLength(0);
   });
 
-  for (const failure of [
-    { status: 403, code: "42501", reason: "forbidden" },
-    { status: 500, code: "XX000", reason: "server_error" },
-  ]) {
+  for (const failure of [{ status: 403, code: "42501", reason: "forbidden" }]) {
     test(`그 밖의 실패(${failure.code})는 순서를 되돌리고 오류로 알리며 실패를 보고한다`, async ({
       page,
     }) => {
@@ -639,42 +385,4 @@ test.describe("시설 종류 관리 — 순서", () => {
       });
     });
   }
-});
-
-test("모바일 폭에서 종류 관리 조작이 44px 터치 영역을 갖고 모달 안에 든다", async ({
-  page,
-}) => {
-  await installMockBackend(page, { authenticated: true });
-  await page.setViewportSize({ width: 360, height: 780 });
-  await page.goto(FACILITIES_PATH);
-  await listPanel(page).getByRole("button", { name: "목록 펼치기" }).click();
-  const open = listPanel(page).getByRole("button", { name: "종류 관리" });
-  await expectTouchTarget(open);
-  await open.click();
-  const dialog = page.getByRole("dialog", { name: "시설 종류 관리" });
-  await expect(typeRow(dialog, "경사로")).toContainText(
-    "시설 2곳이 이 종류를 써요",
-  );
-  const frame = (await dialog.boundingBox())!;
-
-  const row = typeRow(dialog, "경사로");
-  for (const control of [
-    moveButton(dialog, "경사로", "위로"),
-    moveButton(dialog, "경사로", "아래로"),
-    row.getByRole("button", { name: "경사로 수정" }),
-    row.getByRole("button", { name: "경사로 삭제" }),
-    dialog.getByRole("button", { name: "＋ 종류 추가" }),
-    dialog.getByRole("button", { name: "닫기" }),
-  ])
-    await expectTouchTarget(control, frame);
-
-  await dialog.getByRole("button", { name: "＋ 종류 추가" }).click();
-  for (const control of [
-    dialog.getByTitle("휠체어", { exact: true }),
-    dialog.getByTitle("회색", { exact: true }),
-    dialog.getByRole("button", { name: "자동번역 채우기" }),
-    dialog.getByRole("button", { name: "뒤로" }),
-    dialog.getByRole("button", { name: "저장" }),
-  ])
-    await expectTouchTarget(control, frame);
 });

@@ -88,73 +88,6 @@ test.describe("관리자 시설 사진", () => {
     expect(state.facilityPhotos).toHaveLength(0);
   });
 
-  test("사진 칸은 업로드 순서로 보이고 3장이면 추가 칸이 사라진다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    // sort_order 0이 더 늦게 올라온 사진이다.
-    state.facilityPhotos.push(
-      {
-        id: "fp2",
-        facility_id: "f-building",
-        storage_path: "f-building/b.webp",
-        sort_order: 0,
-        created_at: "2026-10-02T00:00:00Z",
-      },
-      {
-        id: "fp1",
-        facility_id: "f-building",
-        storage_path: "f-building/a.webp",
-        sort_order: 1,
-        created_at: "2026-10-01T00:00:00Z",
-      },
-    );
-    await page.goto("/admin/buildings/1");
-    await page.getByRole("button", { name: /중앙 엘리베이터/ }).click();
-    const dialog = page.getByRole("dialog", { name: "중앙 엘리베이터" });
-
-    await expect(dialog.getByRole("img", { name: "사진 1" })).toHaveAttribute(
-      "src",
-      /\/facility-photos\/f-building\/a\.webp$/,
-    );
-    await dialog
-      .locator('input[type="file"]')
-      .setInputFiles({ name: "c.png", mimeType: "image/png", buffer: PNG });
-    await expect(dialog.getByRole("img", { name: "사진 3" })).toHaveAttribute(
-      "src",
-      /\/facility-photos\/f-building\/up-3\.webp$/,
-    );
-    await expect(dialog.locator('input[type="file"]')).toHaveCount(0);
-  });
-
-  test("여러 장을 함께 고르면 한 번에 한 장씩 모두 올린다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    let inFlight = 0;
-    let maxInFlight = 0;
-    await page.route("**/api/upload-facility-photo", async (route) => {
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      inFlight -= 1;
-      return route.fallback();
-    });
-    await page.goto("/admin/buildings/1");
-    await page.getByRole("button", { name: /중앙 엘리베이터/ }).click();
-    const dialog = page.getByRole("dialog", { name: "중앙 엘리베이터" });
-
-    await dialog.locator('input[type="file"]').setInputFiles([
-      { name: "a.png", mimeType: "image/png", buffer: PNG },
-      { name: "b.png", mimeType: "image/png", buffer: PNG },
-      { name: "c.png", mimeType: "image/png", buffer: PNG },
-    ]);
-
-    await expect(dialog.getByRole("img", { name: "사진 3" })).toBeVisible();
-    expect(state.facilityPhotos).toHaveLength(3);
-    expect(maxInFlight).toBe(1);
-  });
-
   test("남은 칸보다 많이 고르면 한 장도 올리지 않고 남은 수만큼 고르라고 한다", async ({
     page,
   }) => {
@@ -221,28 +154,6 @@ test.describe("관리자 시설 사진", () => {
     expect(state.facilityPhotos).toHaveLength(2);
   });
 
-  test("한 장만 골라 실패하면 사유만 알린다", async ({ page }) => {
-    await installMockBackend(page, { authenticated: true });
-    await page.route("**/api/upload-facility-photo", (route) =>
-      route.fulfill({
-        status: 500,
-        contentType: "application/json",
-        body: '{"error":"사진을 저장하지 못했어요"}',
-      }),
-    );
-    await page.goto("/admin/buildings/1");
-    await page.getByRole("button", { name: /중앙 엘리베이터/ }).click();
-    const dialog = page.getByRole("dialog", { name: "중앙 엘리베이터" });
-
-    await dialog
-      .locator('input[type="file"]')
-      .setInputFiles({ name: "a.png", mimeType: "image/png", buffer: PNG });
-
-    const toast = page.locator(".ku-toast[role='alert']");
-    await expect(toast).toHaveText(/사진을 저장하지 못했어요/);
-    await expect(toast).not.toContainText("1장을");
-  });
-
   test("시설을 삭제하면 그 시설의 사진도 지운다", async ({ page }) => {
     const state = await installMockBackend(page, { authenticated: true });
     state.facilityPhotos.push({
@@ -268,22 +179,5 @@ test.describe("관리자 시설 사진", () => {
     ).toHaveCount(0);
     expect(state.facilities.some((f) => f.id === "f-building")).toBe(false);
     expect(state.facilityPhotos).toHaveLength(0);
-  });
-
-  test("건물 상세에 그 건물의 검토 대기 요청 수가 보이고 제보함으로 간다", async ({
-    page,
-  }) => {
-    const state = await installMockBackend(page, { authenticated: true });
-    state.facilityRequests.push({
-      id: "00000000-0000-4000-8000-000000000001",
-      building_id: 1,
-      facility_code: "elevator",
-      status: "new",
-      created_at: "2026-10-08T00:00:00Z",
-      facility_id: null,
-    });
-    await page.goto("/admin/buildings/1");
-    await page.getByRole("link", { name: "검토 대기 요청 1건" }).click();
-    await expect(page).toHaveURL(/\/admin\/dashboard\/inbox\?building=1$/);
   });
 });

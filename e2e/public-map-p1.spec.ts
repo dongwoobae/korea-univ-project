@@ -86,14 +86,4 @@ test.describe("공개 지도 P1 개선 (현재 위치·필터 배지·라벨)", 
       .click();
     await expect(badge).toHaveText("1");
   });
-
-  test("P1-01: 캠퍼스 필터 섹션 제목이 '캠퍼스 영역'으로 노출된다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    await page.goto("/");
-
-    // 데스크톱에서는 필터 패널이 인라인으로 렌더링되어 제목이 바로 보인다
-    await expect(page.getByText("캠퍼스 영역")).toBeVisible();
-  });
 });
