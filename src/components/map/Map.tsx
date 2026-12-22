@@ -53,7 +53,13 @@ import FacilityMarkers from "./FacilityMarkers";
 import LandmarkMarkers from "./LandmarkMarkers";
 import SubwayMarkers from "./SubwayMarkers";
 import { LANDMARK_CATEGORY_ICON, SlopeLineIcon } from "./iconography";
-import PopupInsets from "./PopupInsets";
+import PopupInsets, { currentInsets } from "./PopupInsets";
+import PopupRequests, {
+  cancelPopupRequest,
+  requestPopup,
+  type PopupTarget,
+} from "./PopupRequests";
+import { browseDetail } from "./browseDetail";
 import FacilityQuickBar from "./FacilityQuickBar";
 import { browseEmptyReason, quickFacilityTypes } from "./firstScreen";
 import {
@@ -221,27 +227,28 @@ function facilityBrowseItem(
       facility.facility_types?.label_zh,
       lang,
     ) ?? "";
-  const location =
-    localizedValue(
-      facility.buildings?.name,
-      facility.buildings?.name_en,
-      undefined,
-      lang,
-    ) ??
-    localizedValue(
-      facility.floor_info,
-      facility.floor_info_en,
-      facility.floor_info_zh,
-      lang,
-    );
-
   return {
     key: `facility-${facility.id}`,
     kind: "facility",
     code: facility.facility_types?.code ?? null,
     icon: null,
     name,
-    detail: [type, location].filter(Boolean).join(" · "),
+    detail: browseDetail({
+      name,
+      type,
+      building: localizedValue(
+        facility.buildings?.name,
+        facility.buildings?.name_en,
+        undefined,
+        lang,
+      ),
+      floor: localizedValue(
+        facility.floor_info,
+        facility.floor_info_en,
+        facility.floor_info_zh,
+        lang,
+      ),
+    }),
     lat: facility.lat!,
     lng: facility.lng!,
   };
@@ -320,6 +327,7 @@ export default function Map() {
   const [isMobile, setIsMobile] = useState(() => isCompactViewport());
   const [tileMode, setTileMode] = useState<keyof typeof TILES>("street");
   const darkMode = useColorMode() === "dark";
+  const darkMap = tileMode === "street" && darkMode;
   const fontScale = useFontScale();
   const [showSlope, setShowSlope] = useState(false);
   const [showLandmarks, setShowLandmarks] = useState(false);
@@ -358,34 +366,33 @@ export default function Map() {
   const buildingLabelsVisible =
     (viewport?.zoom ?? 16) >= BUILDING_LABEL_MIN_ZOOM;
 
-  const browseItems = useMemo(() => {
-    const facilityItems = facilities
-      .filter(
-        (facility) =>
-          activeTypes[facility.facility_types?.code ?? ""] &&
-          containsMapPoint(viewport, facility.lat!, facility.lng!),
-      )
-      .map((facility) => facilityBrowseItem(facility, lang));
-    const landmarkItems = showLandmarks
-      ? landmarks
-          .filter((landmark) =>
-            containsMapPoint(viewport, landmark.lat, landmark.lng),
-          )
-          .map((landmark) =>
-            landmarkBrowseItem(landmark, lang, t("landmarkItem")),
-          )
-      : [];
+  const { browseItems, outsideCount } = useMemo(() => {
+    const active = [
+      ...facilities
+        .filter((facility) => activeTypes[facility.facility_types?.code ?? ""])
+        .map((facility) => facilityBrowseItem(facility, lang)),
+      ...(showLandmarks ? landmarks : []).map((landmark) =>
+        landmarkBrowseItem(landmark, lang, t("landmarkItem")),
+      ),
+    ];
+    const inView = active.filter((item) =>
+      containsMapPoint(viewport, item.lat, item.lng),
+    );
 
     const origin = userLocation ?? {
       lat: ((viewport?.north ?? 0) + (viewport?.south ?? 0)) / 2,
       lng: ((viewport?.east ?? 0) + (viewport?.west ?? 0)) / 2,
     };
 
-    return [...facilityItems, ...landmarkItems].sort(
-      (a, b) =>
-        mapDistanceMeters(origin, a) - mapDistanceMeters(origin, b) ||
-        a.name.localeCompare(b.name, lang),
-    );
+    return {
+      browseItems: inView.sort(
+        (a, b) =>
+          mapDistanceMeters(origin, a) - mapDistanceMeters(origin, b) ||
+          a.name.localeCompare(b.name, lang),
+      ),
+      // 지도가 처음 자리를 알리기 전에는 모두 밖으로 세지 않는다
+      outsideCount: viewport ? active.length - inView.length : 0,
+    };
   }, [
     activeTypes,
     facilities,
@@ -400,6 +407,7 @@ export default function Map() {
   const mapRef = useRef<L.Map | null>(null);
   /** 다른 곳으로 옮길 때 쓴다. 정보창을 연 채 옮기면 도착한 뒤 Leaflet이 정보창 자리로 되돌린다 */
   function mapToMove() {
+    cancelPopupRequest();
     return mapRef.current?.closePopup();
   }
   const activeLayerRef = useRef<L.Polygon | null>(null);
@@ -484,6 +492,7 @@ export default function Map() {
         closePanelTimerRef.current = null;
         setSidePanelInstance((instance) => instance + 1);
       }
+      cancelPopupRequest();
       setSelectedBuilding(building);
       dismissMenu();
     },
@@ -800,11 +809,22 @@ export default function Map() {
     pickBuildingFromMenu(() => handleBuildingSelectFromSearch(feature));
   }
 
+  function moveAndOpenPopup(target: PopupTarget) {
+    menu.closeAndRestoreFocus();
+    const map = mapToMove();
+    requestPopup(target);
+    map?.flyTo([target.lat, target.lng], 18, { animate: true });
+  }
+
   function handleSearchLandmark(landmark: Landmark, label: string) {
     setSearchQuery(label);
     setShowLandmarks(true);
-    mapToMove()?.flyTo([landmark.lat, landmark.lng], 18, { animate: true });
-    menu.closeAndRestoreFocus();
+    moveAndOpenPopup({
+      key: `landmark-${landmark.id}`,
+      label,
+      lat: landmark.lat,
+      lng: landmark.lng,
+    });
   }
 
   function handleFavoriteSelect(id: number, name: string) {
@@ -812,11 +832,38 @@ export default function Map() {
   }
 
   function handleBrowseSelect(item: MapBrowseItem) {
-    mapToMove()?.flyTo([item.lat, item.lng], 18, { animate: true });
+    moveAndOpenPopup({ ...item, label: item.name });
+  }
+
+  /** 켠 시설과 명소가 모두 들어오게 맞춘다 */
+  function handleShowAll() {
+    const points = [
+      ...facilities
+        .filter((facility) => activeTypes[facility.facility_types?.code ?? ""])
+        .map(({ lat, lng }) => L.latLng(lat!, lng!)),
+      ...(showLandmarks ? landmarks : []).map(({ lat, lng }) =>
+        L.latLng(lat, lng),
+      ),
+    ];
     menu.closeAndRestoreFocus();
+    const { top, right, bottom, left } = currentInsets();
+    mapToMove()?.fitBounds(L.latLngBounds(points), {
+      maxZoom: 18,
+      animate: true,
+      // 위는 마커 그림 높이(34px)까지 비운다
+      paddingTopLeft: [left, top + 34],
+      paddingBottomRight: [right, bottom],
+    });
+  }
+
+  function changeZoom(step: 1 | -1) {
+    cancelPopupRequest();
+    if (step > 0) mapRef.current?.zoomIn();
+    else mapRef.current?.zoomOut();
   }
 
   function toggleFacilityType(code: string) {
+    cancelPopupRequest();
     setActiveTypes((previous) => ({ ...previous, [code]: !previous[code] }));
   }
 
@@ -888,6 +935,7 @@ export default function Map() {
     <div
       className="ku-map-shell ku-font-scope"
       data-building-labels-visible={buildingLabelsVisible}
+      data-dark-map={darkMap}
     >
       {/* 로딩 오버레이 */}
       {loadingMap && (
@@ -932,6 +980,7 @@ export default function Map() {
         <BoundsController />
         <MapViewportObserver onChange={setViewport} />
         <MapPressCloser onPress={dismissMenu} />
+        <PopupRequests />
         <PopupInsets
           layout={layout}
           detailOpen={Boolean(selectedBuilding)}
@@ -988,10 +1037,7 @@ export default function Map() {
           onSelect={selectBuilding}
         />
         {showSlope && slopes.length > 0 && (
-          <SlopeLayer
-            slopes={slopes}
-            darkMap={tileMode === "street" && darkMode}
-          />
+          <SlopeLayer slopes={slopes} darkMap={darkMap} />
         )}
         {campusBoundaries && (
           <GeoJSON
@@ -1090,6 +1136,8 @@ export default function Map() {
             <MapBrowseList
               items={browseItems}
               empty={browseEmpty}
+              outsideCount={outsideCount}
+              onShowAll={handleShowAll}
               open={openPanel === "browse"}
               onToggle={() => toggleMenuPanel("browse")}
               onClose={menu.closeAndRestoreFocus}
@@ -1164,6 +1212,8 @@ export default function Map() {
             <MapBrowsePanel
               items={browseItems}
               empty={browseEmpty}
+              outsideCount={outsideCount}
+              onShowAll={handleShowAll}
               onSelect={handleBrowseSelect}
               onClose={menu.closeAndRestoreFocus}
             />
@@ -1241,7 +1291,7 @@ export default function Map() {
             <button
               className="ku-map-action"
               type="button"
-              onClick={() => mapRef.current?.zoomIn()}
+              onClick={() => changeZoom(1)}
               title={t("zoomIn")}
               aria-label={t("zoomIn")}
             >
@@ -1250,7 +1300,7 @@ export default function Map() {
             <button
               className="ku-map-action"
               type="button"
-              onClick={() => mapRef.current?.zoomOut()}
+              onClick={() => changeZoom(-1)}
               title={t("zoomOut")}
               aria-label={t("zoomOut")}
             >
@@ -1310,7 +1360,10 @@ export default function Map() {
           <button
             className="ku-map-action ku-map-action--labeled"
             type="button"
-            onClick={() => setShowLandmarks((show) => !show)}
+            onClick={() => {
+              cancelPopupRequest();
+              setShowLandmarks((show) => !show);
+            }}
             aria-pressed={showLandmarks}
             title={t("landmarkToggle")}
             aria-label={t("landmarkToggle")}

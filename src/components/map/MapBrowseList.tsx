@@ -52,6 +52,9 @@ interface MapBrowsePanelProps {
   items: MapBrowseItem[];
   /** 목록이 비었을 때의 글. 까닭은 `Map`이 정한다(docs/specs/2026-12-22-ux-improvements-design.md 3장) */
   empty: { text: string; onRetry?: () => void };
+  /** 켠 것 가운데 지금 화면 밖에 있는 수 */
+  outsideCount: number;
+  onShowAll: () => void;
   onSelect: (item: MapBrowseItem) => void;
   onClose: () => void;
 }
@@ -60,6 +63,8 @@ interface MapBrowsePanelProps {
 export function MapBrowsePanel({
   items,
   empty,
+  outsideCount,
+  onShowAll,
   onSelect,
   onClose,
 }: MapBrowsePanelProps) {
@@ -109,6 +114,15 @@ export function MapBrowsePanel({
           ))}
         </ul>
       )}
+      {outsideCount > 0 && (
+        <button
+          className="ku-map-browse-outside"
+          type="button"
+          onClick={onShowAll}
+        >
+          {t("mapBrowseOutside").replace("{n}", String(outsideCount))}
+        </button>
+      )}
     </section>
   );
 }
@@ -117,6 +131,8 @@ export function MapBrowsePanel({
 export default function MapBrowseList({
   items,
   empty,
+  outsideCount,
+  onShowAll,
   open,
   onToggle,
   onClose,
@@ -161,6 +177,8 @@ export default function MapBrowseList({
         <MapBrowsePanel
           items={items}
           empty={empty}
+          outsideCount={outsideCount}
+          onShowAll={onShowAll}
           onSelect={onSelect}
           onClose={onClose}
         />
