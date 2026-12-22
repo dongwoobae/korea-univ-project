@@ -52,7 +52,8 @@ import SlopeLegend from "./SlopeLegend";
 import FacilityMarkers from "./FacilityMarkers";
 import LandmarkMarkers from "./LandmarkMarkers";
 import SubwayMarkers from "./SubwayMarkers";
-import { SlopeLineIcon } from "./iconography";
+import { LANDMARK_CATEGORY_ICON, SlopeLineIcon } from "./iconography";
+import { browseEmptyReason } from "./firstScreen";
 import {
   BUILDING_LABEL_MIN_ZOOM,
   detailPadding,
@@ -319,15 +320,15 @@ export default function Map() {
   const darkMode = useColorMode() === "dark";
   const fontScale = useFontScale();
   const [showSlope, setShowSlope] = useState(false);
-  const [showLandmarks, setShowLandmarks] = useState(true);
+  const [showLandmarks, setShowLandmarks] = useState(false);
   const [viewport, setViewport] = useState<MapViewport | null>(null);
   const [frontMapPanel, setFrontMapPanel] = useState<"filter" | "browse">(
     "filter",
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [filterSections, setFilterSections] = useState<FilterSections>({
-    campus: false,
-    facility: false,
+    campus: true,
+    facility: true,
   });
   const menu = useMapMenu(isMobile);
   const { dismiss: dismissMenu, handleBreakpoint } = menu;
@@ -787,6 +788,7 @@ export default function Map() {
 
   function handleSearchLandmark(landmark: Landmark, label: string) {
     setSearchQuery(label);
+    setShowLandmarks(true);
     mapRef.current?.flyTo([landmark.lat, landmark.lng], 18, { animate: true });
     menu.closeAndRestoreFocus();
   }
@@ -813,12 +815,28 @@ export default function Map() {
       setActiveTypes={setActiveTypes}
       activeCampuses={activeCampuses}
       setActiveCampuses={setActiveCampuses}
-      showLandmarks={showLandmarks}
-      setShowLandmarks={setShowLandmarks}
       sections={filterSections}
       setSections={setFilterSections}
     />
   );
+  const emptyReason = browseEmptyReason({
+    facilities: statuses.facilities,
+    facilityTypes: statuses.facilityTypes,
+    anyActive: showLandmarks || Object.values(activeTypes).some(Boolean),
+  });
+  const failedSource =
+    statuses.facilities === "error" ? "facilities" : "facilityTypes";
+  const browseEmpty = {
+    loading: { text: t("mapBrowseLoading") },
+    error: {
+      text: t(
+        failedSource === "facilities" ? "errFacilities" : "errFacilityTypes",
+      ),
+      onRetry: retry[failedSource],
+    },
+    none: { text: t("mapBrowseNone") },
+    outside: { text: t("mapBrowseEmpty") },
+  }[emptyReason];
   const searchProps = {
     geoData,
     landmarks,
@@ -1023,6 +1041,7 @@ export default function Map() {
           {!selectedBuilding && (
             <MapBrowseList
               items={browseItems}
+              empty={browseEmpty}
               open={openPanel === "browse"}
               onToggle={() => toggleMenuPanel("browse")}
               onClose={menu.closeAndRestoreFocus}
@@ -1084,6 +1103,7 @@ export default function Map() {
           {openPanel === "browse" && (
             <MapBrowsePanel
               items={browseItems}
+              empty={browseEmpty}
               onSelect={handleBrowseSelect}
               onClose={menu.closeAndRestoreFocus}
             />
@@ -1225,6 +1245,17 @@ export default function Map() {
           >
             <SlopeLineIcon size={19} aria-hidden="true" />
             <span className="ku-map-action-label">{t("slopeToggle")}</span>
+          </button>
+          <button
+            className="ku-map-action ku-map-action--labeled"
+            type="button"
+            onClick={() => setShowLandmarks((show) => !show)}
+            aria-pressed={showLandmarks}
+            title={t("landmarkButton")}
+            aria-label={t("landmarkButton")}
+          >
+            <LANDMARK_CATEGORY_ICON size={19} aria-hidden="true" />
+            <span className="ku-map-action-label">{t("landmarkButton")}</span>
           </button>
           {layout === "expanded" && (
             <ThemeToggleButton

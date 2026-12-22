@@ -84,6 +84,14 @@ test("겹친 필터와 시설 목록은 마지막으로 누른 패널이 앞으�
   await expect(browsePanel).toHaveAttribute("data-front", "false");
 });
 
+/** 명소는 꺼진 채 시작한다(docs/specs/2026-12-22-ux-improvements-design.md 3장) */
+async function turnOnLandmarks(page: Page) {
+  await page
+    .locator(".ku-map-actions")
+    .getByRole("button", { name: "명소", exact: true })
+    .click();
+}
+
 test.describe("공개 지도 핵심 사용자 흐름", () => {
   test.beforeEach(async ({ page }) => {
     await installMockBackend(page);
@@ -105,19 +113,16 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
       page.locator(".leaflet-overlay-pane path.leaflet-interactive").first(),
     ).toHaveAttribute("fill", "#963A32");
     await expect(page.locator('[data-testid^="landmark-marker-"]')).toHaveCount(
-      1,
+      0,
     );
+    await turnOnLandmarks(page);
     await expect(
       page.locator('[data-testid^="landmark-marker-"]'),
     ).toContainText("🐿️");
-    await expect(
-      page.getByRole("button", { name: /캠퍼스 영역/ }),
-    ).toHaveAttribute("aria-expanded", "false");
-    await expect(
-      page.getByRole("button", { name: "시설", exact: true }),
-    ).toHaveAttribute("aria-expanded", "false");
-    const filterBox = await page.locator(".ku-filter-panel").boundingBox();
-    expect(filterBox?.height).toBeLessThan(400);
+    for (const name of ["배리어프리 시설", "캠퍼스 영역"])
+      await expect(
+        page.getByRole("button", { name, exact: true }),
+      ).toHaveAttribute("aria-expanded", "true");
     const attributionBox = await page.locator(".ku-attribution").boundingBox();
     expect(attributionBox?.x).toBe(20);
     const browseBox = await page
@@ -229,7 +234,7 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     expect(await currentTileZoom(page)).toBe(zoomBefore);
   });
 
-  test("시설 유형·명소 필터와 경사도 버튼이 지도 레이어를 제어한다", async ({
+  test("시설 유형 필터와 명소·경사도 버튼이 지도 레이어를 제어한다", async ({
     page,
   }) => {
     await page.goto("/");
@@ -237,8 +242,10 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     await expect(
       page.locator('[data-testid="facility-marker-f-installed"]'),
     ).toHaveCount(0);
-    await page.getByRole("button", { name: "시설", exact: true }).click();
-    await page.getByRole("button", { name: /경사로/ }).click();
+    await page
+      .locator("#map-filter-panel")
+      .getByRole("button", { name: /경사로/ })
+      .click();
     await expect(
       page.locator('[data-testid="facility-marker-f-installed"]'),
     ).toBeVisible();
@@ -246,12 +253,9 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
       page.locator('[data-testid="facility-marker-f-uninstalled"]'),
     ).toHaveCount(0);
 
+    await turnOnLandmarks(page);
     await expect(page.locator('[data-testid^="landmark-marker-"]')).toHaveCount(
       1,
-    );
-    await page.getByRole("checkbox", { name: /명소/ }).uncheck();
-    await expect(page.locator('[data-testid^="landmark-marker-"]')).toHaveCount(
-      0,
     );
 
     await setSlope(page, true);
@@ -261,13 +265,19 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     page,
   }) => {
     await page.goto("/");
+    await turnOnLandmarks(page);
 
     await expect(page.getByTestId("landmark-label")).toHaveCount(0);
     await expect(page.getByTestId("subway-label")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "시설", exact: true }).click();
-    await page.getByRole("button", { name: /경사로/ }).click();
-    await page.getByRole("button", { name: /엘리베이터/ }).click();
+    await page
+      .locator("#map-filter-panel")
+      .getByRole("button", { name: /경사로/ })
+      .click();
+    await page
+      .locator("#map-filter-panel")
+      .getByRole("button", { name: /엘리베이터/ })
+      .click();
 
     await expect(page.getByTestId("facility-marker-cluster")).toHaveCount(1);
     await page
@@ -298,6 +308,7 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
 
   test("명소 라벨은 건물명 라벨과 같은 줌에서 나타난다", async ({ page }) => {
     await page.goto("/");
+    await turnOnLandmarks(page);
 
     const mapShell = page.locator(".ku-map-shell");
     await expect(mapShell).toHaveAttribute(
@@ -321,6 +332,7 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
 
   test("현재 지도 범위의 시설과 명소를 목록으로 탐색한다", async ({ page }) => {
     await page.goto("/");
+    await turnOnLandmarks(page);
 
     const browseTrigger = page.getByRole("button", {
       name: /현재 지도 목록 1/,
@@ -339,8 +351,10 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     );
 
     await page.getByRole("button", { name: "현재 지도 목록 닫기" }).click();
-    await page.getByRole("button", { name: "시설", exact: true }).click();
-    await page.getByRole("button", { name: /경사로/ }).click();
+    await page
+      .locator("#map-filter-panel")
+      .getByRole("button", { name: /경사로/ })
+      .click();
     await expect(
       page.getByRole("button", { name: /현재 지도 목록 2/ }),
     ).toBeVisible();
@@ -359,11 +373,14 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
 
   test("영어와 중국어에서 시설과 명소 팝업을 번역한다", async ({ page }) => {
     await page.goto("/");
+    await turnOnLandmarks(page);
     await page.getByTitle("English").click();
 
     await expect(page.getByPlaceholder("Search buildings...")).toBeVisible();
-    await page.getByRole("button", { name: "Facilities", exact: true }).click();
-    await page.getByRole("button", { name: /Ramp/ }).click();
+    await page
+      .locator("#map-filter-panel")
+      .getByRole("button", { name: /Ramp/ })
+      .click();
     await page
       .locator('[data-testid="facility-marker-f-installed"]')
       .locator("..")
@@ -390,7 +407,6 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     await expect(
       page.getByRole("button", { name: /캠퍼스 영역/ }),
     ).toBeVisible();
-    await expect(page.getByText("명소", { exact: true })).toBeVisible();
 
     const scrollWidth = await page.evaluate(
       () => document.documentElement.scrollWidth,

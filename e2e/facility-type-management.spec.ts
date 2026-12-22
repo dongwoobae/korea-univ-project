@@ -190,9 +190,11 @@ test.describe("시설 종류 관리 — 추가·수정", () => {
     expect(String(created.code)).toMatch(/^type_[a-z0-9]{8}$/);
 
     await page.goto("/");
-    await page.getByRole("button", { name: "시설", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: /수유실/ }).locator("svg.lucide-baby"),
+      page
+        .locator("#map-filter-panel")
+        .getByRole("button", { name: /수유실/ })
+        .locator("svg.lucide-baby"),
     ).toHaveCount(1);
   });
 

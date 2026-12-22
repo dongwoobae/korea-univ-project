@@ -65,7 +65,7 @@ test.describe("공개 지도 P1 개선 (현재 위치·필터 배지·라벨)", 
     await expect(page.locator(".ku-user-location-dot")).toHaveCount(0);
   });
 
-  test("P1-03: 모바일 필터 수가 첫 로드에 없고 명소를 끄면 1이 된다", async ({
+  test("P1-03: 모바일 필터 수가 첫 로드에 없고 시설을 켜면 1이 된다", async ({
     page,
   }) => {
     await installMockBackend(page);
@@ -80,7 +80,10 @@ test.describe("공개 지도 P1 개선 (현재 위치·필터 배지·라벨)", 
     await expect(badge).toHaveCount(0); // 회귀: 이전에는 1
 
     await filter.click();
-    await page.getByText("명소", { exact: true }).click();
+    await page
+      .locator("#map-filter-panel")
+      .getByRole("button", { name: /경사로/ })
+      .click();
     await expect(badge).toHaveText("1");
   });
 

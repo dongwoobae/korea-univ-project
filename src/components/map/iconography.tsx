@@ -115,10 +115,6 @@ export function FacilityTypeIcon({ code, size = 18 }: FacilityTypeIconProps) {
 
 export const LANDMARK_CATEGORY_ICON = Sparkles;
 
-export function LandmarkCategoryIcon({ size = 18 }: { size?: number }) {
-  return <LANDMARK_CATEGORY_ICON size={size} aria-hidden="true" />;
-}
-
 interface LandmarkEmojiProps {
   icon: string | null | undefined;
   size?: number;

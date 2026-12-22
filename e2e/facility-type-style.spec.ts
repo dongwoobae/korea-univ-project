@@ -61,8 +61,9 @@ test("공개 지도는 종류 행의 아이콘·색으로 필터 칩과 마커�
   await installMockBackend(page);
   await serveRampAsLounge(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "시설", exact: true }).click();
-  const chip = page.getByRole("button", { name: /경사로/ });
+  const chip = page
+    .locator("#map-filter-panel")
+    .getByRole("button", { name: /경사로/ });
   await expect(chip.locator("svg.lucide-sofa")).toHaveCount(1);
   await expect(chip).toHaveAttribute("style", /--chip-color:\s*#0F766E/i);
 
@@ -106,8 +107,9 @@ test("코드가 모르는 종류도 종류 행의 아이콘·색으로 칩과 �
     },
   ]);
   await page.goto("/");
-  await page.getByRole("button", { name: "시설", exact: true }).click();
-  const chip = page.getByRole("button", { name: /휴게실/ });
+  const chip = page
+    .locator("#map-filter-panel")
+    .getByRole("button", { name: /휴게실/ });
   await expect(chip.locator("svg.lucide-sofa")).toHaveCount(1);
   await expect(chip).toHaveAttribute("style", /--chip-color:\s*#0F766E/i);
 

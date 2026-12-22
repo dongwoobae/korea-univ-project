@@ -456,10 +456,8 @@ test.describe("경사도 버튼(설계 2장)", () => {
       const filter = menuButton(page, /^필터/);
       await expect(filter).toHaveAttribute("aria-label", "필터");
       await filter.click();
-      await expect(page.getByRole("checkbox", { name: /명소/ })).toBeVisible();
-      await expect(page.getByRole("checkbox", { name: /경사도/ })).toHaveCount(
-        0,
-      );
+      await expect(page.locator("#map-filter-panel")).toBeVisible();
+      await expect(page.getByRole("checkbox")).toHaveCount(0);
     });
   }
 
@@ -468,10 +466,8 @@ test.describe("경사도 버튼(설계 2장)", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openMap(page);
     const filter = page.locator(".ku-filter-panel");
-    await expect(filter.getByRole("checkbox", { name: /명소/ })).toBeVisible();
-    await expect(filter.getByRole("checkbox", { name: /경사도/ })).toHaveCount(
-      0,
-    );
+    await expect(filter).toBeVisible();
+    await expect(filter.getByRole("checkbox")).toHaveCount(0);
   });
 });
 
@@ -640,6 +636,10 @@ test("MOB-16 영어 360×780 150%: 목록의 긴 이름은 두 줄까지 보인�
   });
   await page.setViewportSize({ width: 360, height: 780 });
   await openMap(page);
+  await page
+    .locator(".ku-map-actions")
+    .getByRole("button", { name: "Sights", exact: true })
+    .click();
   await page
     .locator(".ku-menu-nav--bar")
     .getByRole("button", { name: /^List/ })

@@ -227,7 +227,7 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
 
     await menuButton(page, "필터").click();
     await expect(
-      page.getByRole("button", { name: /캠퍼스 영역/ }),
+      page.getByRole("button", { name: "배리어프리 시설" }),
     ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.locator(".ku-menu-panel")).toHaveCount(0);
@@ -250,20 +250,23 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
     await expect(menuButton(page, "필터")).toBeFocused();
   });
 
-  test("필터를 바꿔도 열린 채이고, 지도를 끌면 남고 누르면 닫히며, 다시 열면 절 펼침이 남아 있다", async ({
+  test("필터를 바꿔도 열린 채이고, 지도를 끌면 남고 누르면 닫히며, 다시 열면 접은 절이 접힌 채다", async ({
     page,
   }) => {
     await installMockBackend(page);
     await page.goto("/");
 
     await menuButton(page, "필터").click();
-    await page.getByRole("button", { name: "시설", exact: true }).click();
-    await page.getByRole("button", { name: /경사로/ }).click();
+    await page
+      .locator("#map-filter-panel")
+      .getByRole("button", { name: /경사로/ })
+      .click();
     await expect(
       page.locator('[data-testid="facility-marker-f-installed"]'),
     ).toBeVisible();
     await expect(page.locator("#map-filter-panel")).toBeVisible();
     await expect(menuButton(page, "필터 (1)")).toBeVisible();
+    await page.getByRole("button", { name: "배리어프리 시설" }).click();
 
     await page.mouse.move(1000, 420);
     await page.mouse.down();
@@ -276,8 +279,8 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
 
     await menuButton(page, "필터 (1)").click();
     await expect(
-      page.getByRole("button", { name: "시설", exact: true }),
-    ).toHaveAttribute("aria-expanded", "true");
+      page.getByRole("button", { name: "배리어프리 시설" }),
+    ).toHaveAttribute("aria-expanded", "false");
   });
 
   test("마커를 누르면 닫히고, 마커 팝업 안을 누르면 닫히지 않는다", async ({
@@ -286,6 +289,10 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
     await installMockBackend(page);
     await page.goto("/");
 
+    await page
+      .locator(".ku-map-actions")
+      .getByRole("button", { name: "명소", exact: true })
+      .click();
     await menuButton(page, "필터").click();
     await page
       .locator('[data-testid^="landmark-marker-"]')
@@ -397,7 +404,9 @@ test("접힌 줄에서 패널 안에 초점을 둔 채 모바일 폭으로 줄�
   await page.goto("/");
 
   await menuButton(page, "필터").click();
-  await expect(page.getByRole("button", { name: /캠퍼스 영역/ })).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "배리어프리 시설" }),
+  ).toBeFocused();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".ku-menu-nav--bar")).toBeVisible();

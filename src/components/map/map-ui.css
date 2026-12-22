@@ -328,7 +328,9 @@
   top: 98px;
   left: 20px;
   width: 324px;
-  max-height: calc(100dvh - 118px);
+  /* 위 98 + 왼쪽 아래 목록 버튼(110 + 42)과 틈 8. 두 칸을 펼쳐 시작해 낮은 화면에서 그 버튼과 로고를 덮었다
+     (docs/specs/2026-12-22-ux-improvements-design.md 2장) */
+  max-height: calc(100dvh - 258px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 8px 16px 16px;
@@ -389,6 +391,10 @@
   font-size: calc(13px * var(--ku-fs, 1));
   white-space: nowrap;
 }
+/* 상단 줄과 필터의 시설 칩은 어디에 있든 44px이다(docs/specs/2026-12-22-ux-improvements-design.md 1.2) */
+.ku-chip--facility {
+  min-height: 44px;
+}
 .ku-chip[data-active="true"] {
   border-color: var(--chip-color, var(--ku-primary));
   color: #fff;
@@ -404,24 +410,11 @@
   border-radius: 50%;
   background: var(--chip-color);
 }
-.ku-filter-checks {
-  display: grid;
-  gap: 4px;
-  padding-top: 10px;
-}
-.ku-filter-check {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  gap: 10px;
-  color: var(--ku-text-1);
-  cursor: pointer;
-  font-size: calc(14px * var(--ku-fs, 1));
-}
-.ku-filter-check input {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--ku-crimson-700);
+.ku-filter-hint {
+  padding: 10px 0 0;
+  color: var(--ku-text-2);
+  font-size: calc(12px * var(--ku-fs, 1));
+  line-height: 1.5;
 }
 
 .ku-slope-legend {
@@ -783,6 +776,9 @@
   font-weight: 700;
 }
 .ku-map-browse-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
   padding: 22px 16px;
   color: var(--ku-text-3);
   font-size: calc(13px * var(--ku-fs, 1));

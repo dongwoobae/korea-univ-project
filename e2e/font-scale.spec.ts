@@ -139,8 +139,10 @@ async function openFacilityPopup(page: Page) {
   await menuNav(page)
     .getByRole("button", { name: "필터", exact: true })
     .click();
-  await page.getByRole("button", { name: "시설", exact: true }).click();
-  await page.getByRole("button", { name: /경사로/ }).click();
+  await page
+    .locator("#map-filter-panel")
+    .getByRole("button", { name: /경사로/ })
+    .click();
   await page.keyboard.press("Escape");
   await page.locator('[data-testid="facility-marker-f-installed"]').click();
   await expect(page.locator(".leaflet-popup")).toBeVisible();
@@ -166,6 +168,14 @@ async function setSlope(page: Page, on: boolean, name = "경사도") {
   await expect(button).toHaveAttribute("aria-pressed", String(!on));
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", String(on));
+}
+
+/** 명소는 꺼진 채 시작한다(docs/specs/2026-12-22-ux-improvements-design.md 3장) */
+async function turnOnLandmarks(page: Page) {
+  await page
+    .locator(".ku-map-actions")
+    .getByRole("button", { name: "명소", exact: true })
+    .click();
 }
 
 function visibleActionNames(page: Page) {
@@ -204,6 +214,7 @@ test.describe("글자 크기 — 버튼", () => {
     "현 위치",
     "위성 지도로 전환",
     "경사도",
+    "명소",
     "피드백 보내기",
   ];
   const PLACES = [
@@ -211,7 +222,13 @@ test.describe("글자 크기 — 버튼", () => {
       name: "접힌 줄",
       viewport: { width: 1280, height: 800 },
       expandMapMenu: false,
-      names: ["위성 지도로 전환", "경사도", "글자 크기", "피드백 보내기"],
+      names: [
+        "위성 지도로 전환",
+        "경사도",
+        "명소",
+        "글자 크기",
+        "피드백 보내기",
+      ],
       whole: false,
       slope: false,
       landscape: false,
@@ -223,6 +240,7 @@ test.describe("글자 크기 — 버튼", () => {
       names: [
         "위성 지도로 전환",
         "경사도",
+        "명소",
         "다크모드",
         "글자 크기",
         "피드백 보내기",
@@ -573,7 +591,6 @@ test.describe("글자 크기 — 커지는 글자와 그대로인 글자", () =>
       },
     );
     await nav.getByRole("button", { name: "필터", exact: true }).click();
-    await panel.getByRole("button", { name: "시설", exact: true }).click();
     await expect(panel.locator(".ku-chip").first()).toBeVisible();
     await expectScaled(page, [
       ["필터 제목", panel.locator(".ku-filter-heading").first()],
@@ -583,6 +600,7 @@ test.describe("글자 크기 — 커지는 글자와 그대로인 글자", () =>
     await expectScaled(page, [
       ["즐겨찾기", panel.locator(".ku-favorite-row").first()],
     ]);
+    await turnOnLandmarks(page);
     await nav.getByRole("button", { name: /^목록/ }).click();
     await expectScaled(page, [
       ["목록", panel.locator(".ku-map-browse-copy strong").first()],
@@ -632,10 +650,13 @@ test.describe("글자 크기 — 커지는 글자와 그대로인 글자", () =>
     await menuNav(page)
       .getByRole("button", { name: "필터", exact: true })
       .click();
-    await page.getByRole("button", { name: "시설", exact: true }).click();
-    await page.getByRole("button", { name: /경사로/ }).click();
+    await page
+      .locator("#map-filter-panel")
+      .getByRole("button", { name: /경사로/ })
+      .click();
     await page.keyboard.press("Escape");
     await setSlope(page, true);
+    await turnOnLandmarks(page);
     const content = page.locator(".leaflet-popup-content");
 
     await page.locator('[data-testid="facility-marker-f-installed"]').click();
@@ -680,6 +701,7 @@ test.describe("글자 크기 — 커지는 글자와 그대로인 글자", () =>
   test("지도 위 건물·명소·지하철역 이름", async ({ page }) => {
     await installMockBackend(page);
     await page.goto("/");
+    await turnOnLandmarks(page);
     await zoomToLabels(page);
     await expectScaled(page, [
       ["건물 이름", page.locator(".ku-building-label").first()],
@@ -961,7 +983,7 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
       lang: "ko",
       menu: "지도 메뉴",
       panels: [/^검색/, /^필터/, /^즐겨찾기/, /^목록/],
-      sections: ["캠퍼스 영역", "시설"],
+      sections: ["배리어프리 시설", "캠퍼스 영역"],
       slope: "경사도",
       fontScale: "글자 크기",
       placeholder: "건물 검색...",
@@ -972,7 +994,7 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
       lang: "en",
       menu: "Map menu",
       panels: [/^Search/, /^Filters/, /^Favorites/, /^List/],
-      sections: ["Campus Areas", "Facilities"],
+      sections: ["Accessible facilities", "Campus Areas"],
       slope: "Slope",
       fontScale: "Text size",
       placeholder: "Search buildings...",
@@ -1009,9 +1031,9 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
           await expect(panel).toBeVisible();
           if (index === 1) {
             for (const section of names.sections)
-              await panel
-                .getByRole("button", { name: section, exact: true })
-                .click();
+              await expect(
+                panel.getByRole("button", { name: section, exact: true }),
+              ).toHaveAttribute("aria-expanded", "true");
             await expect(panel.locator(".ku-chip").first()).toBeVisible();
             const clipped = await panel
               .locator(".ku-chip")

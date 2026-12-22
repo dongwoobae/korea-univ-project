@@ -236,7 +236,7 @@ test.describe("다크 모드 — 공개 지도", () => {
     );
   });
 
-  test("펼친 모습은 지도 버튼 열의 경사도 다음에 토글이 하나 있다", async ({
+  test("펼친 모습은 지도 버튼 열의 명소 다음에 토글이 하나 있다", async ({
     page,
   }) => {
     await installMockBackend(page);
@@ -249,9 +249,10 @@ test.describe("다크 모드 — 공개 지도", () => {
       .evaluateAll((elements) =>
         elements.map((element) => element.getAttribute("aria-label")),
       );
-    expect(labels.slice(-5)).toEqual([
+    expect(labels.slice(-6)).toEqual([
       "위성 지도로 전환",
       "경사도",
+      "명소",
       "다크모드",
       "글자 크기",
       "피드백 보내기",
@@ -416,10 +417,16 @@ test.describe("다크 모드 — 공개 지도", () => {
     await check("목록", ".ku-menu-panel");
 
     await nav.getByRole("button", { name: "필터", exact: true }).click();
-    await page.getByRole("button", { name: "시설", exact: true }).click();
-    await page.getByRole("button", { name: /경사로/ }).click();
+    await page
+      .locator("#map-filter-panel")
+      .getByRole("button", { name: /경사로/ })
+      .click();
     await page.keyboard.press("Escape");
     await setSlope(page, true);
+    await page
+      .locator(".ku-map-actions")
+      .getByRole("button", { name: "명소", exact: true })
+      .click();
     await page.locator('[data-testid="facility-marker-f-installed"]').click();
     await expect(page.locator(".leaflet-popup")).toBeVisible();
     await check("시설 팝업", ".leaflet-popup");

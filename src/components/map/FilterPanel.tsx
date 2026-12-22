@@ -1,18 +1,12 @@
 "use client";
 
-import {
-  type CSSProperties,
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-} from "react";
+import type { CSSProperties, Dispatch, SetStateAction } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 import type { LangCode } from "@/lib/translations";
 import type { FacilityType } from "@/types/domain";
 import { campusColor } from "@/lib/theme";
-import { facilityStyleOf } from "@/lib/facilityStyleCatalog";
-import { FacilityTypeIcon, LandmarkCategoryIcon } from "./iconography";
+import { Chip, FacilityChip } from "./FacilityChip";
 import { MENU_PANEL_ID } from "./mapMenu";
 
 export type CampusKey = "인문사회계" | "자연계" | "녹지캠퍼스" | "의료원";
@@ -69,36 +63,6 @@ function campusLabel(item: CampusItem, lang: LangCode) {
   return item.label;
 }
 
-function facilityLabel(item: FilterFacilityType, lang: LangCode) {
-  if (lang === "en") return item.label_en ?? item.label;
-  if (lang === "zh") return item.label_zh ?? item.label;
-  return item.label;
-}
-
-function Chip({
-  active,
-  color,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  color: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      className="ku-chip"
-      type="button"
-      data-active={active}
-      onClick={onClick}
-      style={{ "--chip-color": color } as CSSProperties}
-    >
-      {children}
-    </button>
-  );
-}
-
 /** 필터 절. 바깥 카드(펼침)나 메뉴 패널(접힌 줄·모바일)은 `Map`이 씌운다 */
 export default function FilterPanel({
   facilityTypes,
@@ -106,8 +70,6 @@ export default function FilterPanel({
   setActiveTypes,
   activeCampuses,
   setActiveCampuses,
-  showLandmarks,
-  setShowLandmarks,
   sections,
   setSections,
 }: {
@@ -116,8 +78,6 @@ export default function FilterPanel({
   setActiveTypes: Dispatch<SetStateAction<Record<string, boolean>>>;
   activeCampuses: CampusFlags;
   setActiveCampuses: Dispatch<SetStateAction<CampusFlags>>;
-  showLandmarks: boolean;
-  setShowLandmarks: Dispatch<SetStateAction<boolean>>;
   sections: FilterSections;
   setSections: Dispatch<SetStateAction<FilterSections>>;
 }) {
@@ -127,6 +87,46 @@ export default function FilterPanel({
 
   return (
     <div id={MENU_PANEL_ID.filter} className="ku-filter-sections">
+      <section className="ku-filter-section">
+        <button
+          className="ku-filter-heading"
+          type="button"
+          onClick={() =>
+            setSections((previous) => ({
+              ...previous,
+              facility: !previous.facility,
+            }))
+          }
+          aria-expanded={facilitySectionOpen}
+        >
+          <span>{t("facilitySection")}</span>
+          <span className="ku-filter-chevron">
+            {facilitySectionOpen ? (
+              <ChevronUp size={14} aria-hidden="true" />
+            ) : (
+              <ChevronDown size={14} aria-hidden="true" />
+            )}
+          </span>
+        </button>
+        {facilitySectionOpen && (
+          <div className="ku-chip-group">
+            {facilityTypes.map((item) => (
+              <FacilityChip
+                key={item.code}
+                type={item}
+                active={activeTypes[item.code] ?? false}
+                onToggle={() =>
+                  setActiveTypes((previous) => ({
+                    ...previous,
+                    [item.code]: !previous[item.code],
+                  }))
+                }
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
       <section className="ku-filter-section">
         <button
           className="ku-filter-heading"
@@ -177,64 +177,7 @@ export default function FilterPanel({
         )}
       </section>
 
-      <section className="ku-filter-section">
-        <button
-          className="ku-filter-heading"
-          type="button"
-          onClick={() =>
-            setSections((previous) => ({
-              ...previous,
-              facility: !previous.facility,
-            }))
-          }
-          aria-expanded={facilitySectionOpen}
-        >
-          <span>{t("facilitySection")}</span>
-          <span className="ku-filter-chevron">
-            {facilitySectionOpen ? (
-              <ChevronUp size={14} aria-hidden="true" />
-            ) : (
-              <ChevronDown size={14} aria-hidden="true" />
-            )}
-          </span>
-        </button>
-        {facilitySectionOpen && (
-          <div className="ku-chip-group">
-            {facilityTypes.map((item) => {
-              const active = activeTypes[item.code] ?? false;
-              const itemColor = facilityStyleOf(facilityTypes, item.code).color;
-              return (
-                <Chip
-                  key={item.code}
-                  active={active}
-                  color={itemColor}
-                  onClick={() =>
-                    setActiveTypes((previous) => ({
-                      ...previous,
-                      [item.code]: !previous[item.code],
-                    }))
-                  }
-                >
-                  <FacilityTypeIcon code={item.code} size={15} />
-                  {facilityLabel(item, lang)}
-                </Chip>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <section className="ku-filter-section ku-filter-checks">
-        <label className="ku-filter-check">
-          <input
-            type="checkbox"
-            checked={showLandmarks}
-            onChange={() => setShowLandmarks((show) => !show)}
-          />
-          <LandmarkCategoryIcon size={15} />
-          <span>{t("landmarkToggle")}</span>
-        </label>
-      </section>
+      <p className="ku-filter-hint">{t("mapButtonsHint")}</p>
     </div>
   );
 }
