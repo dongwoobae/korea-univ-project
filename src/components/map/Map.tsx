@@ -7,7 +7,6 @@ import {
   MapContainer,
   TileLayer,
   GeoJSON,
-  Marker,
   Circle,
   Pane,
   useMap,
@@ -56,6 +55,7 @@ import { LANDMARK_CATEGORY_ICON, SlopeLineIcon } from "./iconography";
 import PopupInsets, { currentInsets } from "./PopupInsets";
 import PopupRequests, {
   cancelPopupRequest,
+  focusBack,
   requestPopup,
   type PopupTarget,
 } from "./PopupRequests";
@@ -78,6 +78,9 @@ import MapBrowseList, {
 import MapMenuNav from "./MapMenuNav";
 import MapMenuPanel from "./MapMenuPanel";
 import { activeFilterCount, MENU_PANEL_ID, type MenuPanel } from "./mapMenu";
+import MapMarker from "./MapMarker";
+import { stationName } from "./subwayStations";
+import { useMapEscape } from "./useMapEscape";
 import { useMapMenu } from "./useMapMenu";
 import MapViewportObserver, {
   containsMapPoint,
@@ -96,9 +99,12 @@ const KU_LATLNG_BOUNDS = L.latLngBounds(
   [KU_BOUNDS.north, KU_BOUNDS.east],
 );
 
+const MIN_ZOOM = 15;
+const MAX_ZOOM = 19;
+
 const userLocationIcon = L.divIcon({
   className: "ku-user-location",
-  html: '<span class="ku-user-location-dot"></span>',
+  html: '<span class="ku-marker-shape ku-user-location-dot"></span>',
   iconSize: [14, 14],
   iconAnchor: [7, 7],
 });
@@ -120,8 +126,8 @@ function BoundsController() {
   const map = useMap();
   useEffect(() => {
     map.setMaxBounds(KU_LATLNG_BOUNDS);
-    map.setMinZoom(15);
-    map.setMaxZoom(19);
+    map.setMinZoom(MIN_ZOOM);
+    map.setMaxZoom(MAX_ZOOM);
   }, [map]);
   return null;
 }
@@ -139,10 +145,48 @@ function MapPressCloser({ onPress }: { onPress: () => void }) {
       if ((event.target as Element | null)?.closest(".leaflet-popup")) return;
       onPress();
     }
+    // 마커를 키보드로 누르면 click이 나지 않는다(MapMarker)
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      if ((event.target as Element).closest(".leaflet-marker-icon")) onPress();
+    }
     container.addEventListener("click", handleClick);
-    return () => container.removeEventListener("click", handleClick);
+    container.addEventListener("keydown", handleKeyDown);
+    return () => {
+      container.removeEventListener("click", handleClick);
+      container.removeEventListener("keydown", handleKeyDown);
+    };
   }, [map, onPress]);
   return null;
+}
+
+/** Leaflet은 지도 바탕에 이름을 주지 않고 정보창 닫기에는 영어 이름을 준다. 닫은 뒤 초점이 지도 바탕으로도 간다 */
+function MapLabels() {
+  const map = useMap();
+  const { t } = useLanguage();
+  const mapLabel = t("mapLabel");
+  const closeLabel = t("closeLabel");
+  useEffect(() => {
+    const container = map.getContainer();
+    container.setAttribute("role", "region");
+    container.setAttribute("aria-label", mapLabel);
+    const nameClose = () => {
+      for (const button of container.querySelectorAll(
+        ".leaflet-popup-close-button",
+      ))
+        button.setAttribute("aria-label", closeLabel);
+    };
+    nameClose();
+    map.on("popupopen", nameClose);
+    return () => {
+      map.off("popupopen", nameClose);
+    };
+  }, [map, mapLabel, closeLabel]);
+  return null;
+}
+
+function detailPanel() {
+  return document.querySelector<HTMLElement>(".ku-side-panel");
 }
 
 function loadFavoritesFromStorage() {
@@ -420,6 +464,8 @@ export default function Map() {
   // isMobile을 ref로도 관리 — onEachFeature 클로저에서 항상 최신값 참조
   const isMobileRef = useRef(isMobile);
   const closePanelTimerRef = useRef<number | null>(null);
+  /** 상세를 닫을 때 돌아갈 곳. 닫힌 뒤에야 그려지는 버튼이 있어 그때 읽는다 */
+  const detailOpenerRef = useRef<() => Element | null>(() => null);
   // 툴팁 좌표는 mousemove마다 바뀌므로 React state 대신 DOM을 직접 갱신
   // (state로 두면 마우스 이동마다 Map 전체가 리렌더되어 드래그가 무거워짐)
   const tooltipRef = useRef<HTMLDivElement | null>(null);
@@ -493,10 +539,24 @@ export default function Map() {
         setSidePanelInstance((instance) => instance + 1);
       }
       cancelPopupRequest();
+      const opener = document.activeElement;
+      detailOpenerRef.current = () => opener;
       setSelectedBuilding(building);
       dismissMenu();
     },
     [dismissMenu],
+  );
+
+  const selectStation = useCallback(
+    (station: { id: number; name: string }, byKeyboard: boolean) => {
+      if (!byKeyboard) {
+        selectBuilding(station);
+        return;
+      }
+      flushSync(() => selectBuilding(station));
+      detailPanel()?.focus({ preventScroll: true });
+    },
+    [selectBuilding],
   );
 
   function handleBuildingSelectFromSearch(feature: BuildingFeature) {
@@ -706,11 +766,13 @@ export default function Map() {
       );
     }
     const layer = layerMapRef.current[id];
+    // 즐겨찾기의 지하철역은 폴리곤이 없다
+    const map = mapToMove();
     if (layer) {
       layer.setStyle(hoverStyle(featureMapRef.current[id], tileMode, darkMode));
       activeLayerRef.current = layer;
       activeBuildingIdRef.current = id;
-      mapToMove()?.fitBounds(layer.getBounds(), {
+      map?.fitBounds(layer.getBounds(), {
         maxZoom: 18,
         animate: true,
         paddingBottomRight: currentDetailPadding(),
@@ -719,14 +781,21 @@ export default function Map() {
     selectBuilding({ id, name });
   }
 
+  function restoreDetailFocus() {
+    if (mapRef.current) focusBack(detailOpenerRef.current(), mapRef.current);
+  }
+
   function handleClosePanel() {
+    const hadFocus = Boolean(detailPanel()?.contains(document.activeElement));
     window.dispatchEvent(new Event("sidePanelShouldClose"));
     if (closePanelTimerRef.current !== null)
       window.clearTimeout(closePanelTimerRef.current);
     // 닫히는 사이 건물을 다시 고르면 selectBuilding이 이 타이머를 취소한다(docs/specs/2026-10-27-map-menu-design.md 5.5)
     closePanelTimerRef.current = window.setTimeout(() => {
       closePanelTimerRef.current = null;
-      setSelectedBuilding(null);
+      flushSync(() => setSelectedBuilding(null));
+      if (hadFocus && document.activeElement === document.body)
+        restoreDetailFocus();
       if (activeLayerRef.current) {
         activeLayerRef.current.setStyle(
           baseStyle(
@@ -786,15 +855,15 @@ export default function Map() {
 
   // 모바일에서 메뉴로 건물을 고르면 상세가 열리며 아래 줄이 사라진다. 초점을 상세로 옮긴다(docs/specs/2026-10-27-map-menu-design.md 5.4)
   function pickBuildingFromMenu(select: () => void) {
+    const panel = menu.openPanel;
     menu.closeAndRestoreFocus();
     if (menu.layout !== "bar") {
       select();
       return;
     }
     flushSync(select);
-    document
-      .querySelector<HTMLElement>(".ku-side-panel")
-      ?.focus({ preventScroll: true });
+    if (panel) detailOpenerRef.current = () => menu.triggerOf(panel);
+    detailPanel()?.focus({ preventScroll: true });
   }
 
   function handleSearchBuilding(feature: BuildingFeature, label: string) {
@@ -825,7 +894,6 @@ export default function Map() {
     setShowLandmarks(true);
     moveAndOpenPopup({
       key: `landmark-${landmark.id}`,
-      label,
       lat: landmark.lat,
       lng: landmark.lng,
     });
@@ -836,7 +904,7 @@ export default function Map() {
   }
 
   function handleBrowseSelect(item: MapBrowseItem) {
-    moveAndOpenPopup({ ...item, label: item.name });
+    moveAndOpenPopup(item);
   }
 
   /** 켠 시설과 명소가 모두 들어오게 맞춘다 */
@@ -872,6 +940,13 @@ export default function Map() {
   }
 
   const { layout, openPanel } = menu;
+  useMapEscape(() => {
+    if (openPanel) menu.closeAndRestoreFocus();
+    else if (popupOpen) mapRef.current?.closePopup();
+    else if (selectedBuilding) handleClosePanel();
+    else return false;
+    return true;
+  });
   const quickBarReady =
     statuses.facilities === "ready" && statuses.facilityTypes === "ready";
   // 모바일은 상세가 지도 버튼과 아래 메뉴를 숨기고, 검색 패널이 같은 자리에 열린다(docs/specs/2026-12-22-ux-improvements-design.md 1.2)
@@ -985,6 +1060,7 @@ export default function Map() {
         <MapViewportObserver onChange={setViewport} />
         <MapPressCloser onPress={dismissMenu} />
         <PopupRequests />
+        <MapLabels />
         <PopupInsets
           layout={layout}
           detailOpen={Boolean(selectedBuilding)}
@@ -1016,11 +1092,10 @@ export default function Map() {
                 fillOpacity: 0.12,
               }}
             />
-            <Marker
+            <MapMarker
               position={[userLocation.lat, userLocation.lng]}
               icon={userLocationIcon}
-              title={t("myLocationMarker")}
-              alt={t("myLocationMarker")}
+              name={t("myLocationMarker")}
             />
           </>
         )}
@@ -1038,7 +1113,7 @@ export default function Map() {
         <SubwayMarkers
           lang={lang}
           zoom={viewport?.zoom ?? 16}
-          onSelect={selectBuilding}
+          onSelect={selectStation}
         />
         {showSlope && slopes.length > 0 && (
           <SlopeLayer slopes={slopes} darkMap={darkMap} />
@@ -1298,6 +1373,7 @@ export default function Map() {
               onClick={() => changeZoom(1)}
               title={t("zoomIn")}
               aria-label={t("zoomIn")}
+              aria-disabled={(viewport?.zoom ?? 0) >= MAX_ZOOM}
             >
               <Plus size={19} aria-hidden="true" />
             </button>
@@ -1307,6 +1383,7 @@ export default function Map() {
               onClick={() => changeZoom(-1)}
               title={t("zoomOut")}
               aria-label={t("zoomOut")}
+              aria-disabled={(viewport?.zoom ?? MAX_ZOOM) <= MIN_ZOOM}
             >
               <Minus size={19} aria-hidden="true" />
             </button>
@@ -1408,7 +1485,10 @@ export default function Map() {
         <SidePanel
           key={`${selectedBuilding.id}-${sidePanelInstance}`}
           buildingId={selectedBuilding.id}
-          buildingName={selectedBuilding.name}
+          // 역은 건물 표에 없어 고른 순간의 이름이 언어를 따라가지 않는다
+          buildingName={
+            stationName(selectedBuilding.id, lang) ?? selectedBuilding.name
+          }
           onClose={handleClosePanel}
         />
       )}

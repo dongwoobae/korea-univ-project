@@ -46,7 +46,7 @@ export default function SidePanelHeader({
           className="ku-side-close"
           type="button"
           onClick={onClose}
-          aria-label="닫기"
+          aria-label={t("closeLabel")}
         >
           <X size={17} aria-hidden="true" />
         </button>

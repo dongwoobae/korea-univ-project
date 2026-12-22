@@ -70,6 +70,11 @@ export function useMapMenu(isMobile: boolean) {
     if (panel) triggers.current[panel]?.focus();
   }
 
+  /** 모바일 아래 줄은 상세가 열린 동안 사라졌다 새로 그려진다. 돌아갈 버튼은 그때 다시 읽는다 */
+  function triggerOf(panel: MenuPanel) {
+    return triggers.current[panel] ?? null;
+  }
+
   const dismiss = useCallback(() => setOpenPanel(null), []);
 
   function setCollapsed(next: boolean) {
@@ -97,24 +102,12 @@ export function useMapMenu(isMobile: boolean) {
     else focusPanel(panel);
   }, []);
 
-  useEffect(() => {
-    if (!openPanel) return;
-    // 언어 목록·범례 툴팁·모달처럼 Esc를 먼저 쓴 곳은 preventDefault로 표시한다. window 버블이 그보다 늦다
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      event.preventDefault();
-      setOpenPanel(null);
-      if (openPanel) triggers.current[openPanel]?.focus();
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [openPanel]);
-
   return {
     layout,
     openPanel,
     toggle,
     closeAndRestoreFocus,
+    triggerOf,
     dismiss,
     setCollapsed,
     handleBreakpoint,

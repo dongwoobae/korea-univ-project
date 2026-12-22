@@ -1,3 +1,5 @@
+import type { LangCode } from "@/lib/translations";
+
 export interface SubwayStation {
   id: number;
   name: string;
@@ -37,3 +39,11 @@ export const SUBWAY_STATIONS: SubwayStation[] = [
     lng: 127.0194,
   },
 ];
+
+/** 역이 아니면 undefined */
+export function stationName(id: number, lang: LangCode) {
+  const station = SUBWAY_STATIONS.find((item) => item.id === id);
+  return { ko: station?.name, en: station?.name_en, zh: station?.name_zh }[
+    lang
+  ];
+}

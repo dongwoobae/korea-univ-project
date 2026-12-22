@@ -32,6 +32,7 @@ export default function PhotoCarousel({
     <>
       {photos.length > 0 ? (
         <div
+          className="ku-photo-carousel"
           style={{
             position: "relative",
             width: "calc(100% - 40px)",
@@ -43,6 +44,7 @@ export default function PhotoCarousel({
           }}
         >
           <button
+            className="ku-photo-enlarge"
             type="button"
             onClick={() => setLightboxOpen(true)}
             aria-label={t("photoEnlarge")}

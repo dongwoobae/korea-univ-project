@@ -424,7 +424,10 @@ test.describe("정보창을 연 채 다음 행동(설계 1.5)", () => {
   test("지도를 끌고 다른 시설을 켜도 지도가 정보창으로 돌아가지 않고, 화면 밖으로 나간 정보창은 닫혀 가로 버튼이 돌아온다", async ({
     page,
   }) => {
-    await installMockBackend(page);
+    const state = await installMockBackend(page);
+    // 켜는 시설이 가까우면 한 묶음이 되어 정보창이 닫힌다
+    for (const facility of state.facilities)
+      if (facility.facility_code === "elevator") facility.lat = 37.587;
     await page.setViewportSize({ width: 740, height: 360 });
     await openMap(page);
     await quickBar(page).getByRole("button", { name: "경사로" }).click();
@@ -440,6 +443,7 @@ test.describe("정보창을 연 채 다음 행동(설계 1.5)", () => {
     await expect(page.locator(".leaflet-popup")).toHaveCount(1);
     await quickBar(page).getByRole("button", { name: "엘리베이터" }).click();
     expect(await settledMap(page)).toBe(moved);
+    await expect(page.locator(".leaflet-popup")).toHaveCount(1);
 
     for (let step = 0; step < 2; step++) await drag(page, -170, 0);
     await settledMap(page);

@@ -321,7 +321,7 @@ export default function SidePanel({
       <aside
         className="ku-side-panel"
         data-visible={visible}
-        aria-label={`${displayName} 접근성 정보`}
+        aria-label={t("panelLabel").replace("{name}", displayName)}
         // 모바일에서 메뉴로 고르면 아래 줄이 사라져 초점을 여기로 옮긴다(docs/specs/2026-10-27-map-menu-design.md 5.4)
         tabIndex={-1}
         onDoubleClickCapture={(event) => event.stopPropagation()}

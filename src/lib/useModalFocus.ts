@@ -3,6 +3,11 @@
 import { useEffect, useRef, type RefObject } from "react";
 
 const dialogStack: HTMLElement[] = [];
+
+export function isModalOpen() {
+  return dialogStack.length > 0;
+}
+
 const FOCUSABLE_SELECTOR = [
   "a[href]",
   "button:not([disabled])",
