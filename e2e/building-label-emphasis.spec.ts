@@ -169,7 +169,7 @@ test.describe("건물 이름 강조 — 웹", () => {
     await expect(page.locator(".ku-building-label")).toHaveCount(2);
     await expectEmphasized(label(page, "Central Library"));
 
-    await page.getByRole("button", { name: "확대" }).click();
+    await page.getByRole("button", { name: "Zoom in" }).click();
     await expect(page.locator(".ku-map-shell")).toHaveAttribute(
       "data-building-labels-visible",
       "true",

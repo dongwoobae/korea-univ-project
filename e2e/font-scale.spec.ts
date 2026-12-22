@@ -210,6 +210,8 @@ test.describe("글자 크기 — 버튼", () => {
   });
 
   const MOBILE_NAMES = [
+    "확대",
+    "축소",
     "글자 크기",
     "현 위치",
     "위성 지도로 전환",
@@ -1318,30 +1320,34 @@ test.describe("글자 크기 — 지도 버튼 열 빈 자리", () => {
     }
   });
 
-  // 844×390은 좁은 화면이고, 1024×540은 확대 묶음만 빼는 웹 화면이다(docs/specs/2026-10-28-mobile-fixes-design.md 1.1)
+  // 844×390은 확대 묶음을 두는 좁은 화면이고, 1024×600은 그것만 빼는 웹 화면이다(docs/specs/2026-12-22-ux-improvements-design.md 4장)
   const LOW = [
     {
       name: "가로 휴대폰 844×390",
       layout: ".ku-menu-nav--bar",
       viewport: { width: 844, height: 390 },
       expandMapMenu: false,
+      zoom: true,
     },
     {
-      name: "낮은 웹 화면 1024×540 펼침",
+      name: "낮은 웹 화면 1024×600 펼침",
       layout: ".ku-filter-panel",
-      viewport: { width: 1024, height: 540 },
+      viewport: { width: 1024, height: 600 },
       expandMapMenu: true,
+      zoom: false,
     },
   ];
   for (const place of LOW) {
-    test(`${place.name}: 확대 버튼을 빼고 열이 언어 상자 아래에 있다`, async ({
+    test(`${place.name}: 확대 버튼은 ${place.zoom ? "있고" : "없고"} 열이 언어 상자 아래에 있다`, async ({
       page,
     }) => {
       await installMockBackend(page, { expandMapMenu: place.expandMapMenu });
       await page.setViewportSize(place.viewport);
       await openMap(page);
       await expect(page.locator(place.layout)).toBeVisible();
-      await expect(page.locator(".ku-map-zoom")).toBeHidden();
+      await expect(page.locator(".ku-map-zoom")).toBeVisible({
+        visible: place.zoom,
+      });
       const languageBottom = await page
         .locator(".ku-language")
         .evaluate((element) => element.getBoundingClientRect().bottom);
@@ -1360,8 +1366,15 @@ test.describe("글자 크기 — 지도 버튼 열 빈 자리", () => {
 
   test("높이가 넉넉한 웹 화면에는 확대 버튼이 있다", async ({ page }) => {
     await installMockBackend(page);
-    await page.setViewportSize({ width: 1024, height: 600 });
+    await page.setViewportSize({ width: 1024, height: 640 });
     await openMap(page);
     await expect(page.locator(".ku-map-zoom")).toBeVisible();
+    const languageBottom = await page
+      .locator(".ku-language")
+      .evaluate((element) => element.getBoundingClientRect().bottom);
+    const zoomTop = await page
+      .locator(".ku-map-zoom")
+      .evaluate((element) => element.getBoundingClientRect().top);
+    expect(zoomTop).toBeGreaterThanOrEqual(languageBottom);
   });
 });

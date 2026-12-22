@@ -53,7 +53,8 @@ import FacilityMarkers from "./FacilityMarkers";
 import LandmarkMarkers from "./LandmarkMarkers";
 import SubwayMarkers from "./SubwayMarkers";
 import { LANDMARK_CATEGORY_ICON, SlopeLineIcon } from "./iconography";
-import { browseEmptyReason } from "./firstScreen";
+import FacilityQuickBar from "./FacilityQuickBar";
+import { browseEmptyReason, quickFacilityTypes } from "./firstScreen";
 import {
   BUILDING_LABEL_MIN_ZOOM,
   detailPadding,
@@ -802,7 +803,16 @@ export default function Map() {
     menu.closeAndRestoreFocus();
   }
 
+  function toggleFacilityType(code: string) {
+    setActiveTypes((previous) => ({ ...previous, [code]: !previous[code] }));
+  }
+
   const { layout, openPanel } = menu;
+  // 모바일은 상세가 다른 버튼을 모두 숨기고, 검색 패널이 같은 자리에 열린다(docs/specs/2026-12-22-ux-improvements-design.md 1.2)
+  const quickBarHidden =
+    statuses.facilities !== "ready" ||
+    statuses.facilityTypes !== "ready" ||
+    (layout === "bar" && (Boolean(selectedBuilding) || openPanel === "search"));
   const menuCounts = {
     filter: activeFilterCount({ activeCampuses, activeTypes }),
     favorites: favoritesList.length,
@@ -812,7 +822,7 @@ export default function Map() {
     <FilterPanel
       facilityTypes={facilityTypes}
       activeTypes={activeTypes}
-      setActiveTypes={setActiveTypes}
+      onToggleType={toggleFacilityType}
       activeCampuses={activeCampuses}
       setActiveCampuses={setActiveCampuses}
       sections={filterSections}
@@ -1054,6 +1064,17 @@ export default function Map() {
         </>
       )}
 
+      {!quickBarHidden && (
+        <FacilityQuickBar
+          types={quickFacilityTypes(facilityTypes, facilities)}
+          activeTypes={activeTypes}
+          onToggle={toggleFacilityType}
+          layout={layout}
+          panelOpen={openPanel !== null}
+          detailOpen={Boolean(selectedBuilding)}
+        />
+      )}
+
       {layout !== "expanded" && !(layout === "bar" && selectedBuilding) && (
         <MapMenuNav
           orientation={layout}
@@ -1176,15 +1197,13 @@ export default function Map() {
       >
         <SlopeLegend show={showSlope} />
         <div className="ku-map-actions">
-          {/* 세로 좁은 화면은 열 맨 위 — 아래쪽은 경사도 범례와 높이가 겹친다(docs/specs/2026-10-28-font-scale-design.md 1.2) */}
-          {isMobile && <FontScaleControl />}
-          <div className="ku-map-zoom" aria-label="지도 확대 및 축소">
+          <div className="ku-map-zoom" role="group" aria-label={t("mapZoom")}>
             <button
               className="ku-map-action"
               type="button"
               onClick={() => mapRef.current?.zoomIn()}
-              title="확대"
-              aria-label="확대"
+              title={t("zoomIn")}
+              aria-label={t("zoomIn")}
             >
               <Plus size={19} aria-hidden="true" />
             </button>
@@ -1192,12 +1211,14 @@ export default function Map() {
               className="ku-map-action"
               type="button"
               onClick={() => mapRef.current?.zoomOut()}
-              title="축소"
-              aria-label="축소"
+              title={t("zoomOut")}
+              aria-label={t("zoomOut")}
             >
               <Minus size={19} aria-hidden="true" />
             </button>
           </div>
+          {/* 세로 좁은 화면은 열 위쪽 — 아래쪽은 경사도 범례와 높이가 겹친다(docs/specs/2026-10-28-font-scale-design.md 1.2) */}
+          {isMobile && <FontScaleControl />}
           <button
             className="ku-map-action ku-map-action--labeled"
             type="button"
@@ -1212,7 +1233,7 @@ export default function Map() {
             <span className="ku-map-action-label">{t("myLocationLabel")}</span>
           </button>
           <button
-            className="ku-map-action ku-map-action--labeled"
+            className="ku-map-action ku-map-action--labeled ku-map-action--satellite"
             type="button"
             onClick={() =>
               setTileMode((mode) =>

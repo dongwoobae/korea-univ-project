@@ -67,7 +67,7 @@ function campusLabel(item: CampusItem, lang: LangCode) {
 export default function FilterPanel({
   facilityTypes,
   activeTypes,
-  setActiveTypes,
+  onToggleType,
   activeCampuses,
   setActiveCampuses,
   sections,
@@ -75,7 +75,7 @@ export default function FilterPanel({
 }: {
   facilityTypes: FilterFacilityType[];
   activeTypes: Record<string, boolean>;
-  setActiveTypes: Dispatch<SetStateAction<Record<string, boolean>>>;
+  onToggleType: (code: string) => void;
   activeCampuses: CampusFlags;
   setActiveCampuses: Dispatch<SetStateAction<CampusFlags>>;
   sections: FilterSections;
@@ -115,12 +115,7 @@ export default function FilterPanel({
                 key={item.code}
                 type={item}
                 active={activeTypes[item.code] ?? false}
-                onToggle={() =>
-                  setActiveTypes((previous) => ({
-                    ...previous,
-                    [item.code]: !previous[item.code],
-                  }))
-                }
+                onToggle={() => onToggleType(item.code)}
               />
             ))}
           </div>

@@ -467,6 +467,65 @@
   display: none;
 }
 
+/* 상단 시설 줄. 왼쪽은 메뉴·패널·검색 상자 끝 + 12px, 오른쪽은 언어 상자(20 + 약 176) − 12px이다. 안쪽 여백 4px은 넘친 것을
+   자르는 상자가 버튼의 그림자와 초점 표시를 깎지 않게 한다. 아래 끝이 바뀌면 firstScreen.ts의 TOP과 MapErrorBanner의 top도 바꾼다
+   (docs/specs/2026-12-22-ux-improvements-design.md 1장) */
+.ku-quick-bar {
+  position: absolute;
+  z-index: 1000;
+  top: 16px;
+  right: 208px;
+  left: 92px;
+  container-type: inline-size;
+  pointer-events: none;
+  transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.ku-quick-bar[data-layout="rail"][data-menu-panel-open="true"] {
+  left: 424px;
+}
+.ku-quick-bar[data-layout="expanded"] {
+  left: 352px;
+}
+.ku-quick-bar[data-detail-open="true"] {
+  right: 548px;
+}
+.ku-quick-bar-track {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  gap: 8px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  /* 끝 24px은 흐려지는 자리라 마지막 버튼 뒤를 그만큼 비운다 */
+  padding: 4px 24px 4px 4px;
+  scroll-padding-inline: 4px 28px;
+  scrollbar-width: none;
+  pointer-events: auto;
+  /* 줄에서 민 손가락은 줄만 움직이고, 두 번 눌러도 iOS Safari가 화면을 확대하지 않는다 */
+  touch-action: pan-x pinch-zoom;
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ku-quick-bar-track {
+    scrollbar-width: thin;
+  }
+}
+.ku-quick-bar .ku-chip {
+  flex: 0 0 auto;
+  max-width: 100%;
+  box-shadow: var(--ku-shadow-raised);
+}
+.ku-quick-bar .ku-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 상세와 왼쪽 메뉴 사이에 버튼 하나도 놓기 어려우면 뺀다. 그때는 왼쪽 필터로 켠다 */
+@container (max-width: 239px) {
+  .ku-quick-bar-track {
+    display: none;
+  }
+}
+
 .ku-map-corner {
   position: absolute;
   z-index: 1000;
@@ -507,11 +566,14 @@
 .ku-map-zoom .ku-map-action + .ku-map-action {
   border-top: 0;
 }
-/* 경사도 버튼까지 더한 펼친 열이 낮은 웹 화면에서 오른쪽 위 언어 상자에 닿는다. 두 손가락·휠로 확대할 수 있어
-   확대·축소 묶음을 뺀다(docs/specs/2026-10-28-mobile-fixes-design.md 1.1) */
-@media (min-width: 768px) and (max-height: 560px) {
+/* 명소 버튼까지 더한 펼친 열이 낮은 웹 화면에서 오른쪽 위 언어 상자에 닿는다. 두 손가락·휠로 확대할 수 있어
+   확대·축소 묶음을 뺀다(docs/specs/2026-12-22-ux-improvements-design.md 4장) */
+@media (min-width: 768px) and (max-height: 620px) {
   .ku-map-zoom {
     display: none;
+  }
+  .ku-map-actions {
+    gap: 8px;
   }
 }
 .ku-map-action {
@@ -526,6 +588,8 @@
   background: var(--ku-map-control);
   box-shadow: var(--ku-shadow-raised);
   cursor: pointer;
+  /* 확대를 빠르게 두 번 눌러도 iOS Safari가 화면을 확대하지 않게 한다 */
+  touch-action: manipulation;
 }
 .ku-map-action--labeled {
   flex-direction: column;
@@ -1661,6 +1725,15 @@
   .ku-language[data-panel-open="true"] {
     right: 16px;
   }
+  /* 버튼(44px)을 언어 버튼(위 16, 높이 48)과 세로 가운데에 맞춘다. 오른쪽은 언어 버튼 48 + 사이 8 */
+  .ku-quick-bar[data-layout="bar"] {
+    top: 14px;
+    right: 72px;
+    left: 12px;
+  }
+  .ku-quick-bar-track {
+    display: flex;
+  }
   /* 세로 좁은 화면은 범례가 버튼 열 옆이 아니라 출처 표기 위에 선다. 컨테이너를 풀어 둘을 지도 셸 기준으로 놓는다 */
   .ku-map-corner {
     display: contents;
@@ -1674,7 +1747,7 @@
     z-index: 1000;
     right: 16px;
     bottom: calc(var(--ku-menu-bar-height) + 12px);
-    gap: 10px;
+    gap: 6px;
   }
   .ku-map-corner[data-panel-open="true"] > *,
   .ku-map-corner[data-overlay-open="true"] > * {
@@ -1697,24 +1770,24 @@
     min-width: 0;
   }
   .ku-map-action {
-    width: 48px;
-    height: 48px;
+    width: 56px;
+    height: 44px;
     border-radius: var(--ku-radius);
   }
   /* 아이콘만으로는 뜻을 몰라 이름을 웹처럼 아래에 둔다. 폭을 하나로 정해야 범례가 열 왼쪽 한 자리에 맞는다.
      56px는 넓은 글꼴(Verdana·DejaVu 굵게 10px)의 "Feedback" 53px가 들어가는 폭이다
      (docs/specs/2026-10-29-map-buttons-feedback-design.md 1장) */
   .ku-map-action--labeled {
-    width: 56px;
     min-width: 0;
-    height: 52px;
     padding: 0;
   }
   .ku-map-action-label {
     font-size: 10px;
   }
+  /* 한 손가락으로 축소할 다른 길이 없어 모바일에서는 숨기지 않는다. 위의 낮은 웹 규칙이 넓은 가로 휴대폰에도 걸려 다시 켠다
+     (docs/specs/2026-12-22-ux-improvements-design.md 4장) */
   .ku-map-zoom {
-    display: none;
+    display: grid;
   }
   /* 지도를 가리지 않도록 한 줄로 눕히고 최소 크기로 줄인다 — 표기 의무만 지키는
      각주 취급. 배경은 남긴다. 타일 위에서 글자가 읽히지 않는다.
@@ -1791,8 +1864,35 @@
   .ku-feedback-modal {
     padding: 20px;
   }
+  /* 낮은 세로 화면. 열이 언어 버튼에 닿기 전에 덜 급한 것부터 뺀다 */
+  @media (max-height: 539px) {
+    .ku-map-action--primary {
+      display: none;
+    }
+  }
+  @media (max-height: 489px) {
+    .ku-map-action--satellite {
+      display: none;
+    }
+  }
   /* src/lib/viewport.ts의 COMPACT_LANDSCAPE_MEDIA_QUERY와 같은 조건(docs/specs/2026-10-28-mobile-fixes-design.md 1.2) */
   @media (orientation: landscape) and (max-height: 500px) {
+    .ku-map-action--primary,
+    .ku-map-action--satellite {
+      display: flex;
+    }
+    .ku-map-zoom {
+      grid-auto-flow: column;
+    }
+    .ku-map-zoom .ku-map-action + .ku-map-action {
+      border-top: 1px solid var(--ku-border-input);
+      border-left: 0;
+    }
+    /* 확대·축소까지 한 줄이면 출처 표기 위까지 뻗는다. 줄 전체를 표기(줄 위 8 + 높이 24) 위 8px로 올린다 */
+    .ku-map-corner,
+    .ku-map-corner[data-panel-open="true"] {
+      bottom: calc(var(--ku-menu-bar-height) + 40px);
+    }
     /* 범례를 버튼 줄 위에 쌓아 상자 폭, 곧 버튼 줄 폭을 같이 쓴다. 범례 막대는 폭이 auto이고 칸에 내용이 없어
        상자를 넓히지 않는다 */
     .ku-map-corner {

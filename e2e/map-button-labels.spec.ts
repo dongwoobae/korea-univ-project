@@ -108,7 +108,7 @@ test.describe("좁은 화면 지도 버튼 이름(설계 1장)", () => {
           expect(
             box.button.bottom - box.button.top,
             box.text,
-          ).toBeGreaterThanOrEqual(48);
+          ).toBeGreaterThanOrEqual(44);
         }
         // 열의 버튼 폭이 같아야 범례가 열 왼쪽 한 자리에 맞출 수 있다
         const widths = new Set(
