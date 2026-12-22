@@ -17,6 +17,7 @@ psql "$db_url" --quiet --no-psqlrc --single-transaction \
   --command "set session_replication_role = replica" \
   --file "$backup/data.sql" \
   --file "$backup/history-data.sql" \
+  --file "$backup/storage-policies.sql" \
   >/dev/null
 
 # 내용이 빈 덤프도 오류 없이 복원된다.

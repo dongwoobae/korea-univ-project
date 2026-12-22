@@ -38,10 +38,12 @@ jobs:
             exit 1
           fi
 
+      # CI와 달리 버전을 고정하지 않는다. 클라우드의 auth·storage 테이블에 열이 늘면, 옛 CLI가 띄운 로컬 DB에는
+      # 그 열이 없어 복원 시험이 실패한다.
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v2
         with:
-          version: 2.109.1
+          version: latest
           github-token: ${{ github.token }}
 
       - name: Build masked database connection
