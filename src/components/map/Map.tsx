@@ -348,6 +348,13 @@ export default function Map() {
     자연계: false,
   });
   const { lang, setLang, t } = useLanguage();
+  // 화면 낭독기가 고른 언어의 발음으로 읽게 한다. 관리자 화면은 한국어라 떠날 때 되돌린다
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    return () => {
+      document.documentElement.lang = "ko";
+    };
+  }, [lang]);
   const buildingLabelsVisible =
     (viewport?.zoom ?? 16) >= BUILDING_LABEL_MIN_ZOOM;
 
@@ -391,6 +398,10 @@ export default function Map() {
   ]);
 
   const mapRef = useRef<L.Map | null>(null);
+  /** 다른 곳으로 옮길 때 쓴다. 정보창을 연 채 옮기면 도착한 뒤 Leaflet이 정보창 자리로 되돌린다 */
+  function mapToMove() {
+    return mapRef.current?.closePopup();
+  }
   const activeLayerRef = useRef<L.Polygon | null>(null);
   const activeBuildingIdRef = useRef<number | null>(null);
   const layerMapRef = useRef<Record<number, L.Polygon>>({});
@@ -690,7 +701,7 @@ export default function Map() {
       layer.setStyle(hoverStyle(featureMapRef.current[id], tileMode, darkMode));
       activeLayerRef.current = layer;
       activeBuildingIdRef.current = id;
-      mapRef.current?.fitBounds(layer.getBounds(), {
+      mapToMove()?.fitBounds(layer.getBounds(), {
         maxZoom: 18,
         animate: true,
         paddingBottomRight: currentDetailPadding(),
@@ -740,7 +751,7 @@ export default function Map() {
           lng: coords.longitude,
           accuracy: coords.accuracy,
         });
-        mapRef.current?.flyTo(location, 18, {
+        mapToMove()?.flyTo(location, 18, {
           animate: true,
         });
       },
@@ -781,7 +792,7 @@ export default function Map() {
     const latlngs = feature.geometry.coordinates[0].map(
       ([lng, lat]) => [lat, lng] as [number, number],
     );
-    mapRef.current?.fitBounds(L.latLngBounds(latlngs), {
+    mapToMove()?.fitBounds(L.latLngBounds(latlngs), {
       maxZoom: 18,
       animate: true,
       paddingBottomRight: currentDetailPadding(),
@@ -792,7 +803,7 @@ export default function Map() {
   function handleSearchLandmark(landmark: Landmark, label: string) {
     setSearchQuery(label);
     setShowLandmarks(true);
-    mapRef.current?.flyTo([landmark.lat, landmark.lng], 18, { animate: true });
+    mapToMove()?.flyTo([landmark.lat, landmark.lng], 18, { animate: true });
     menu.closeAndRestoreFocus();
   }
 
@@ -801,7 +812,7 @@ export default function Map() {
   }
 
   function handleBrowseSelect(item: MapBrowseItem) {
-    mapRef.current?.flyTo([item.lat, item.lng], 18, { animate: true });
+    mapToMove()?.flyTo([item.lat, item.lng], 18, { animate: true });
     menu.closeAndRestoreFocus();
   }
 
@@ -810,16 +821,43 @@ export default function Map() {
   }
 
   const { layout, openPanel } = menu;
-  // 모바일은 상세가 다른 버튼을 모두 숨기고, 검색 패널이 같은 자리에 열린다(docs/specs/2026-12-22-ux-improvements-design.md 1.2)
+  const quickBarReady =
+    statuses.facilities === "ready" && statuses.facilityTypes === "ready";
+  // 모바일은 상세가 지도 버튼과 아래 메뉴를 숨기고, 검색 패널이 같은 자리에 열린다(docs/specs/2026-12-22-ux-improvements-design.md 1.2)
   const quickBarHidden =
-    statuses.facilities !== "ready" ||
-    statuses.facilityTypes !== "ready" ||
-    (layout === "bar" && (Boolean(selectedBuilding) || openPanel === "search"));
+    layout === "bar" && (Boolean(selectedBuilding) || openPanel === "search");
   const menuCounts = {
     filter: activeFilterCount({ activeCampuses, activeTypes }),
     favorites: favoritesList.length,
     browse: browseItems.length,
   };
+  const emptySources: ("facilities" | "facilityTypes" | "landmarks")[] = [
+    "facilities",
+    "facilityTypes",
+  ];
+  if (showLandmarks) emptySources.push("landmarks");
+  const failedSource =
+    emptySources.find((source) => statuses[source] === "error") ?? "facilities";
+  const browseEmpty = {
+    loading: { text: t("mapBrowseLoading") },
+    error: {
+      text: t(
+        {
+          facilities: "errFacilities",
+          facilityTypes: "errFacilityTypes",
+          landmarks: "errLandmarks",
+        }[failedSource],
+      ),
+      onRetry: retry[failedSource],
+    },
+    none: { text: t("mapBrowseNone") },
+    outside: { text: t("mapBrowseEmpty") },
+  }[
+    browseEmptyReason({
+      statuses: emptySources.map((source) => statuses[source]),
+      anyActive: showLandmarks || Object.values(activeTypes).some(Boolean),
+    })
+  ];
   const filterPanel = (
     <FilterPanel
       facilityTypes={facilityTypes}
@@ -829,26 +867,13 @@ export default function Map() {
       setActiveCampuses={setActiveCampuses}
       sections={filterSections}
       setSections={setFilterSections}
+      empty={
+        statuses.facilityTypes === "error"
+          ? { text: t("errFacilityTypes"), onRetry: retry.facilityTypes }
+          : { text: t("mapBrowseLoading") }
+      }
     />
   );
-  const emptyReason = browseEmptyReason({
-    facilities: statuses.facilities,
-    facilityTypes: statuses.facilityTypes,
-    anyActive: showLandmarks || Object.values(activeTypes).some(Boolean),
-  });
-  const failedSource =
-    statuses.facilities === "error" ? "facilities" : "facilityTypes";
-  const browseEmpty = {
-    loading: { text: t("mapBrowseLoading") },
-    error: {
-      text: t(
-        failedSource === "facilities" ? "errFacilities" : "errFacilityTypes",
-      ),
-      onRetry: retry[failedSource],
-    },
-    none: { text: t("mapBrowseNone") },
-    outside: { text: t("mapBrowseEmpty") },
-  }[emptyReason];
   const searchProps = {
     geoData,
     landmarks,
@@ -873,7 +898,12 @@ export default function Map() {
       )}
 
       {/* 데이터 소스 오류 배너 (비차단·재시도) */}
-      <MapErrorBanner statuses={statuses} retry={retry} t={t} />
+      <MapErrorBanner
+        statuses={statuses}
+        retry={retry}
+        t={t}
+        panelOpen={openPanel !== null}
+      />
 
       <MapContainer
         center={KU_CENTER}
@@ -905,6 +935,7 @@ export default function Map() {
         <PopupInsets
           layout={layout}
           detailOpen={Boolean(selectedBuilding)}
+          legendOpen={showSlope}
           onOpenChange={setPopupOpen}
         />
         <Pane
@@ -1071,7 +1102,7 @@ export default function Map() {
         </>
       )}
 
-      {!quickBarHidden && (
+      {quickBarReady && (
         <FacilityQuickBar
           types={quickFacilityTypes(facilityTypes, facilities)}
           activeTypes={activeTypes}
@@ -1079,6 +1110,7 @@ export default function Map() {
           layout={layout}
           panelOpen={openPanel !== null}
           detailOpen={Boolean(selectedBuilding)}
+          hidden={quickBarHidden}
         />
       )}
 
@@ -1280,11 +1312,11 @@ export default function Map() {
             type="button"
             onClick={() => setShowLandmarks((show) => !show)}
             aria-pressed={showLandmarks}
-            title={t("landmarkButton")}
-            aria-label={t("landmarkButton")}
+            title={t("landmarkToggle")}
+            aria-label={t("landmarkToggle")}
           >
             <LANDMARK_CATEGORY_ICON size={19} aria-hidden="true" />
-            <span className="ku-map-action-label">{t("landmarkButton")}</span>
+            <span className="ku-map-action-label">{t("landmarkToggle")}</span>
           </button>
           {layout === "expanded" && (
             <ThemeToggleButton

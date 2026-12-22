@@ -111,7 +111,7 @@ test.describe("필터와 명소(설계 2·3장)", () => {
     await expect(empty).toContainText("시설 정보를 불러오지 못했어요");
     fail = false;
     await empty.getByRole("button", { name: "다시 시도" }).click();
-    await expect(empty).toContainText("위쪽 버튼이나 필터에서 시설을 고르면");
+    await expect(empty).toContainText("시설을 켜면 여기에");
   });
 });
 
@@ -250,11 +250,11 @@ test.describe("상단 시설 줄(설계 1장)", () => {
     await openMap(page);
     await expect(quickBar(page)).toBeVisible();
     await menuButton(page, /^검색/).click();
-    await expect(quickBar(page)).toHaveCount(0);
+    await expect(quickBar(page)).toBeHidden();
     await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
     await page.getByRole("option").first().click();
     await expect(page.locator(".ku-side-panel")).toBeVisible();
-    await expect(quickBar(page)).toHaveCount(0);
+    await expect(quickBar(page)).toBeHidden();
     await page.locator(".ku-side-close").click();
     await expect(quickBar(page)).toBeVisible();
   });
@@ -385,4 +385,85 @@ test.describe("정보창과 오류 배너(설계 1.4·1.5장)", () => {
       await expect(page.locator(".leaflet-popup")).toHaveCount(0);
       await expect(page.locator(".ku-map-actions")).toBeVisible();
     });
+});
+
+test.describe("정보창을 연 채 다음 행동(설계 1.5)", () => {
+  async function openLandmark(page: Page) {
+    await mapButton(page, "명소").click();
+    await landmark(page)
+      .locator("..")
+      .evaluate((marker: HTMLElement) => marker.click());
+    await expect(page.locator(".leaflet-popup-content-wrapper")).toBeVisible();
+  }
+
+  /** 자동 이동과 관성이 끝나 두 번 잰 자리가 같을 때까지 기다린다 */
+  async function settledMap(page: Page) {
+    let previous = "";
+    await expect
+      .poll(
+        async () => {
+          const current = await mapPosition(page);
+          const settled = current === previous;
+          previous = current;
+          return settled;
+        },
+        { intervals: [250] },
+      )
+      .toBe(true);
+    return previous;
+  }
+
+  async function drag(page: Page, x: number, y: number) {
+    await page.mouse.move(200, 250);
+    await page.mouse.down();
+    await page.mouse.move(200 + x, 250 + y, { steps: 6 });
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+  }
+
+  test("지도를 끌고 다른 시설을 켜도 지도가 정보창으로 돌아가지 않고, 화면 밖으로 나간 정보창은 닫혀 가로 버튼이 돌아온다", async ({
+    page,
+  }) => {
+    await installMockBackend(page);
+    await page.setViewportSize({ width: 740, height: 360 });
+    await openMap(page);
+    await quickBar(page).getByRole("button", { name: "경사로" }).click();
+    await page
+      .locator('[data-testid="facility-marker-f-installed"]')
+      .locator("..")
+      .evaluate((marker: HTMLElement) => marker.click());
+    await expect(page.locator(".leaflet-popup-content-wrapper")).toBeVisible();
+    await settledMap(page);
+    // 왼쪽 끝이 화면 밖으로 조금 나간 만큼만 끈다
+    for (let step = 0; step < 2; step++) await drag(page, -170, 0);
+    const moved = await settledMap(page);
+    await expect(page.locator(".leaflet-popup")).toHaveCount(1);
+    await quickBar(page).getByRole("button", { name: "엘리베이터" }).click();
+    expect(await settledMap(page)).toBe(moved);
+
+    for (let step = 0; step < 2; step++) await drag(page, -170, 0);
+    await settledMap(page);
+    await expect(page.locator(".leaflet-popup")).toHaveCount(0);
+    await expect(page.locator(".ku-map-actions")).toBeVisible();
+  });
+
+  test("가장 멀리 본 채 열거나 화면을 돌려도 정보창 위쪽이 시설 줄 아래에 있다", async ({
+    page,
+  }) => {
+    await installMockBackend(page);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openMap(page);
+    await mapButton(page, "축소").click();
+    await openLandmark(page);
+    const popup = page.locator(".leaflet-popup-content-wrapper");
+    const underBar = async () =>
+      (await rect(popup)).top >= (await rect(quickBar(page))).bottom;
+    await settledMap(page);
+    await expect.poll(underBar).toBe(true);
+
+    await page.setViewportSize({ width: 667, height: 375 });
+    await settledMap(page);
+    await expect.poll(underBar).toBe(true);
+    expect((await rect(popup)).bottom).toBeLessThanOrEqual(375 - 60);
+  });
 });

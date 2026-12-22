@@ -50,12 +50,6 @@ const facilityClusterIcon = (count: number) =>
     }),
   );
 
-interface FacilityMarkersProps {
-  facilities: MapFacility[];
-  activeTypes: Record<string, boolean>;
-  zoom: number;
-}
-
 function localized(
   ko: string | null | undefined,
   en: string | null | undefined,
@@ -63,6 +57,67 @@ function localized(
   lang: "ko" | "en" | "zh",
 ) {
   return lang === "en" ? (en ?? ko) : lang === "zh" ? (zh ?? ko) : ko;
+}
+
+/** 종류를 켜고 끄거나 확대가 바뀔 때마다 정보창이 다시 그려지면 Leaflet이 크기를 다시 재며 지도를 정보창 자리로 옮긴다. 그래서
+ * 시설과 언어가 그대로면 그리지 않게 떼어 둔다(docs/specs/2026-12-22-ux-improvements-design.md 1.5) */
+const FacilityPopup = memo(function FacilityPopup({
+  facility: f,
+  lang,
+}: {
+  facility: MapFacility;
+  lang: "ko" | "en" | "zh";
+}) {
+  return (
+    <Popup {...POPUP_AUTO_PAN}>
+      <div style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}>
+        {localized(
+          f.name ?? f.facility_types?.label,
+          f.name_en ?? f.facility_types?.label_en,
+          f.name_zh ?? f.facility_types?.label_zh,
+          lang,
+        )}
+      </div>
+      {localized(f.description, f.description_en, f.description_zh, lang) && (
+        <div
+          style={{
+            fontSize: scaledFontSize(12),
+            color: "var(--ku-text-2)",
+            marginTop: 2,
+          }}
+        >
+          {localized(f.description, f.description_en, f.description_zh, lang)}
+        </div>
+      )}
+      {localized(f.floor_info, f.floor_info_en, f.floor_info_zh, lang) && (
+        <div
+          style={{
+            fontSize: scaledFontSize(12),
+            color: "var(--ku-text-3)",
+          }}
+        >
+          {localized(f.floor_info, f.floor_info_en, f.floor_info_zh, lang)}
+        </div>
+      )}
+      {f.buildings?.name && (
+        <div
+          style={{
+            fontSize: scaledFontSize(11),
+            color: "var(--ku-text-3)",
+            marginTop: 4,
+          }}
+        >
+          {localized(f.buildings.name, f.buildings.name_en, undefined, lang)}
+        </div>
+      )}
+    </Popup>
+  );
+});
+
+interface FacilityMarkersProps {
+  facilities: MapFacility[];
+  activeTypes: Record<string, boolean>;
+  zoom: number;
 }
 
 function FacilityMarkers({
@@ -132,73 +187,7 @@ function FacilityMarkers({
             alt={name}
             zIndexOffset={500}
           >
-            <Popup {...POPUP_AUTO_PAN}>
-              <div style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}>
-                {localized(
-                  f.name ?? f.facility_types?.label,
-                  f.name_en ?? f.facility_types?.label_en,
-                  f.name_zh ?? f.facility_types?.label_zh,
-                  lang,
-                )}
-              </div>
-              {localized(
-                f.description,
-                f.description_en,
-                f.description_zh,
-                lang,
-              ) && (
-                <div
-                  style={{
-                    fontSize: scaledFontSize(12),
-                    color: "var(--ku-text-2)",
-                    marginTop: 2,
-                  }}
-                >
-                  {localized(
-                    f.description,
-                    f.description_en,
-                    f.description_zh,
-                    lang,
-                  )}
-                </div>
-              )}
-              {localized(
-                f.floor_info,
-                f.floor_info_en,
-                f.floor_info_zh,
-                lang,
-              ) && (
-                <div
-                  style={{
-                    fontSize: scaledFontSize(12),
-                    color: "var(--ku-text-3)",
-                  }}
-                >
-                  {localized(
-                    f.floor_info,
-                    f.floor_info_en,
-                    f.floor_info_zh,
-                    lang,
-                  )}
-                </div>
-              )}
-              {f.buildings?.name && (
-                <div
-                  style={{
-                    fontSize: scaledFontSize(11),
-                    color: "var(--ku-text-3)",
-                    marginTop: 4,
-                  }}
-                >
-                  {localized(
-                    f.buildings.name,
-                    f.buildings.name_en,
-                    undefined,
-                    lang,
-                  )}
-                </div>
-              )}
-            </Popup>
+            <FacilityPopup facility={f} lang={lang} />
           </Marker>
         );
       })}

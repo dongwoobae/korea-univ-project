@@ -14,6 +14,7 @@ export default function FacilityQuickBar({
   layout,
   panelOpen,
   detailOpen,
+  hidden,
 }: {
   types: FacilityType[];
   activeTypes: Record<string, boolean>;
@@ -21,6 +22,8 @@ export default function FacilityQuickBar({
   layout: MenuLayout;
   panelOpen: boolean;
   detailOpen: boolean;
+  /** 떼지 않고 가린다. 떼면 밀어 둔 자리를 잃어 켠 버튼이 안 보인다 */
+  hidden: boolean;
 }) {
   const { t } = useLanguage();
   if (types.length === 0) return null;
@@ -31,6 +34,7 @@ export default function FacilityQuickBar({
       data-layout={layout}
       data-menu-panel-open={panelOpen}
       data-detail-open={detailOpen}
+      data-hidden={hidden}
     >
       <div
         className="ku-quick-bar-track"

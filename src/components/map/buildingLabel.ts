@@ -30,7 +30,7 @@ export function setBuildingLabelEmphasis(
 
 export const LABEL_REVEAL_MARGIN = 12;
 
-/** map-ui.css `.ku-side-panel`(모바일)의 `height: min(62vh, 620px)`과 같은 식이다. 그쪽을 바꾸면 같이 바꾼다 */
+/** map-ui.css `.ku-side-panel`(모바일)의 `height: min(62dvh, 620px)`과 같은 식이다. 그쪽을 바꾸면 같이 바꾼다 */
 export function mobileSheetHeight(viewportHeight: number) {
   return Math.min(viewportHeight * 0.62, 620);
 }

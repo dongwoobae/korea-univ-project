@@ -81,6 +81,69 @@ function localizedText(
   return landmark.description;
 }
 
+/** 따로 외우는 까닭은 FacilityMarkers의 FacilityPopup과 같다 */
+const LandmarkPopup = memo(function LandmarkPopup({
+  landmark,
+  lang,
+}: {
+  landmark: Landmark;
+  lang: "ko" | "en" | "zh";
+}) {
+  const name = localizedText(landmark, "name", lang);
+  const description = localizedText(landmark, "description", lang);
+  return (
+    <Popup {...POPUP_AUTO_PAN}>
+      <div style={{ minWidth: 180, maxWidth: 240 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            fontSize: scaledFontSize(14),
+            fontWeight: 700,
+            color: "var(--ku-text-1)",
+          }}
+        >
+          <LandmarkEmoji icon={landmark.icon} size={15} />
+          {name}
+        </div>
+        {description && (
+          <div
+            style={{
+              fontSize: scaledFontSize(12),
+              color: "var(--ku-text-2)",
+              marginTop: 5,
+            }}
+          >
+            {description}
+          </div>
+        )}
+        {landmark.photo_url && (
+          <div
+            style={{
+              position: "relative",
+              width: "100%",
+              height: 150,
+              borderRadius: "var(--ku-radius)",
+              marginTop: 8,
+              overflow: "hidden",
+            }}
+          >
+            <Image
+              src={landmark.photo_url}
+              alt={name ?? "명소 사진"}
+              fill
+              sizes="240px"
+              unoptimized
+              style={{ objectFit: "cover" }}
+            />
+          </div>
+        )}
+      </div>
+    </Popup>
+  );
+});
+
 interface LandmarkMarkersProps {
   landmarks: Landmark[];
   showLandmarks: boolean;
@@ -117,8 +180,8 @@ function LandmarkMarkers({
               key={`landmark-cluster-${group.map((item) => item.id).join("-")}`}
               position={bounds.getCenter()}
               icon={landmarkClusterIcon(group.length)}
-              title={`${group.length} ${lang === "en" ? "landmarks" : lang === "zh" ? "个景点" : "명소"}`}
-              alt={`${group.length} ${lang === "en" ? "landmarks" : lang === "zh" ? "个景点" : "명소"}`}
+              title={`${group.length} ${lang === "en" ? "sights" : lang === "zh" ? "个景点" : "명소"}`}
+              alt={`${group.length} ${lang === "en" ? "sights" : lang === "zh" ? "个景点" : "명소"}`}
               zIndexOffset={670}
               eventHandlers={{
                 click() {
@@ -135,7 +198,6 @@ function LandmarkMarkers({
 
         const landmark = group[0];
         const name = localizedText(landmark, "name", lang);
-        const description = localizedText(landmark, "description", lang);
 
         return (
           <Marker
@@ -150,55 +212,7 @@ function LandmarkMarkers({
             alt={name ?? landmark.name}
             zIndexOffset={650}
           >
-            <Popup {...POPUP_AUTO_PAN}>
-              <div style={{ minWidth: 180, maxWidth: 240 }}>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    fontSize: scaledFontSize(14),
-                    fontWeight: 700,
-                    color: "var(--ku-text-1)",
-                  }}
-                >
-                  <LandmarkEmoji icon={landmark.icon} size={15} />
-                  {name}
-                </div>
-                {description && (
-                  <div
-                    style={{
-                      fontSize: scaledFontSize(12),
-                      color: "var(--ku-text-2)",
-                      marginTop: 5,
-                    }}
-                  >
-                    {description}
-                  </div>
-                )}
-                {landmark.photo_url && (
-                  <div
-                    style={{
-                      position: "relative",
-                      width: "100%",
-                      height: 150,
-                      borderRadius: "var(--ku-radius)",
-                      marginTop: 8,
-                      overflow: "hidden",
-                    }}
-                  >
-                    <Image
-                      src={landmark.photo_url}
-                      alt={name ?? "명소 사진"}
-                      fill
-                      sizes="240px"
-                      unoptimized
-                      style={{ objectFit: "cover" }}
-                    />
-                  </div>
-                )}
-              </div>
-            </Popup>
+            <LandmarkPopup landmark={landmark} lang={lang} />
           </Marker>
         );
       })}

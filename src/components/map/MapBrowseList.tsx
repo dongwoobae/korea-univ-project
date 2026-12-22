@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { List, X } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { FacilityTypeIcon, LandmarkEmoji } from "./iconography";
@@ -16,6 +17,35 @@ export interface MapBrowseItem {
   detail: string;
   lat: number;
   lng: number;
+}
+
+/** 빈 까닭과 다시 시도. 다시 시도를 누르면 버튼이 사라지므로 초점을 글로 옮긴다 */
+export function EmptyNotice({
+  text,
+  onRetry,
+}: {
+  text: string;
+  onRetry?: () => void;
+}) {
+  const { t } = useLanguage();
+  const ref = useRef<HTMLDivElement | null>(null);
+  return (
+    <div ref={ref} className="ku-map-browse-empty" role="status" tabIndex={-1}>
+      <p>{text}</p>
+      {onRetry && (
+        <button
+          className="ku-button"
+          type="button"
+          onClick={() => {
+            ref.current?.focus();
+            onRetry();
+          }}
+        >
+          {t("errRetry")}
+        </button>
+      )}
+    </div>
+  );
 }
 
 interface MapBrowsePanelProps {
@@ -56,14 +86,7 @@ export function MapBrowsePanel({
       </div>
 
       {items.length === 0 ? (
-        <div className="ku-map-browse-empty">
-          <p>{empty.text}</p>
-          {empty.onRetry && (
-            <button className="ku-button" type="button" onClick={empty.onRetry}>
-              {t("errRetry")}
-            </button>
-          )}
-        </div>
+        <EmptyNotice {...empty} />
       ) : (
         <ul className="ku-map-browse-list">
           {items.map((item) => (

@@ -27,15 +27,14 @@ it("상단 줄은 지도에 시설이 있는 종류만 받은 차례대로 보�
 });
 
 it.each([
-  ["error", "loading", true, "error"],
-  ["ready", "error", false, "error"],
-  ["loading", "ready", true, "loading"],
-  ["ready", "ready", false, "none"],
-  ["ready", "ready", true, "outside"],
+  [["error", "loading"], true, "error"],
+  [["ready", "loading"], true, "loading"],
+  [["ready", "ready"], false, "none"],
+  [["ready", "ready"], true, "outside"],
 ] as const)(
-  "빈 목록의 까닭: 시설 %s · 종류 %s · 켠 것 %s → %s",
-  (facilities, facilityTypes, anyActive, expected) => {
-    expect(browseEmptyReason({ facilities, facilityTypes, anyActive })).toBe(
+  "빈 목록의 까닭: %j · 켠 것 %s → %s",
+  (statuses, anyActive, expected) => {
+    expect(browseEmptyReason({ statuses: [...statuses], anyActive })).toBe(
       expected,
     );
   },
@@ -50,6 +49,27 @@ describe("정보창 여백", () => {
       "세로는 버튼 열을 비킨다",
       { kind: "portrait", layout: "bar", detailOpen: false, size: phone },
       { top: 72, right: 80, bottom: 100, left: 12 },
+    ],
+    [
+      "세로에서 경사도 범례가 있으면 그 위다",
+      {
+        kind: "portrait",
+        layout: "bar",
+        detailOpen: false,
+        legendOpen: true,
+        size: phone,
+      },
+      { top: 72, right: 80, bottom: 164, left: 12 },
+    ],
+    [
+      "펼친 웹에서 양쪽을 다 비킬 폭이 없으면 닫기가 있는 오른쪽만 지킨다",
+      {
+        kind: "web",
+        layout: "expanded",
+        detailOpen: true,
+        size: { width: 820, height: 1000 },
+      },
+      { top: 80, right: 436, bottom: 20, left: 12 },
     ],
     [
       "세로에서 상세 시트가 열리면 그 위다",
@@ -79,14 +99,14 @@ describe("정보창 여백", () => {
     [
       "웹 접힌 줄",
       { kind: "web", layout: "rail", detailOpen: false, size: laptop },
-      { top: 72, right: 96, bottom: 20, left: 96 },
+      { top: 80, right: 96, bottom: 20, left: 96 },
     ],
     [
       "웹 펼침에서 상세가 열리면 그 폭만큼 더 비킨다",
       { kind: "web", layout: "expanded", detailOpen: true, size: laptop },
-      { top: 72, right: 436, bottom: 20, left: 356 },
+      { top: 80, right: 436, bottom: 20, left: 356 },
     ],
   ] as const)("%s", (_name, input, expected) => {
-    expect(popupInsets(input)).toEqual(expected);
+    expect(popupInsets({ legendOpen: false, ...input })).toEqual(expected);
   });
 });

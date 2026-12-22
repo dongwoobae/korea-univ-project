@@ -7,6 +7,7 @@ import type { LangCode } from "@/lib/translations";
 import type { FacilityType } from "@/types/domain";
 import { campusColor } from "@/lib/theme";
 import { Chip, FacilityChip } from "./FacilityChip";
+import { EmptyNotice } from "./MapBrowseList";
 import { MENU_PANEL_ID } from "./mapMenu";
 
 export type CampusKey = "인문사회계" | "자연계" | "녹지캠퍼스" | "의료원";
@@ -72,6 +73,7 @@ export default function FilterPanel({
   setActiveCampuses,
   sections,
   setSections,
+  empty,
 }: {
   facilityTypes: FilterFacilityType[];
   activeTypes: Record<string, boolean>;
@@ -79,6 +81,8 @@ export default function FilterPanel({
   activeCampuses: CampusFlags;
   setActiveCampuses: Dispatch<SetStateAction<CampusFlags>>;
   sections: FilterSections;
+  /** 종류를 하나도 받지 못했을 때 칩 대신 보일 까닭 */
+  empty: { text: string; onRetry?: () => void };
   setSections: Dispatch<SetStateAction<FilterSections>>;
 }) {
   const { lang, t } = useLanguage();
@@ -108,7 +112,10 @@ export default function FilterPanel({
             )}
           </span>
         </button>
-        {facilitySectionOpen && (
+        {facilitySectionOpen && facilityTypes.length === 0 && (
+          <EmptyNotice {...empty} />
+        )}
+        {facilitySectionOpen && facilityTypes.length > 0 && (
           <div className="ku-chip-group">
             {facilityTypes.map((item) => (
               <FacilityChip

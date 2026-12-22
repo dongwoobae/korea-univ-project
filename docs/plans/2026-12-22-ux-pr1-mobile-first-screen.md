@@ -44,9 +44,9 @@
   `browseEmptyReason({ facilities, facilityTypes, anyActive }: { facilities: SourceStatus; facilityTypes: SourceStatus; anyActive: boolean })`
 - `popupInsets({ kind, layout, detailOpen, size }): { top; right; bottom; left }` — `kind`는 `"portrait" | "landscape" | "web"`.
 
-- [ ] 실패하는 시험: 0곳인 종류를 빼고 차례를 지킨다. 빈 목록은 실패 > 받는 중 > 선택 없음 > 화면 밖 순서로 정한다. `popupInsets`는 세로 80, 가로 12,
+- [x] 실패하는 시험: 0곳인 종류를 빼고 차례를 지킨다. 빈 목록은 실패 > 받는 중 > 선택 없음 > 화면 밖 순서로 정한다. `popupInsets`는 세로 80, 가로 12,
       웹 접힘 96 · 펼침 356, 상세가 열린 웹의 오른쪽이 340px 더 넓다. `activeFilterCount`의 명소 단언은 지운다.
-- [ ] `npx vitest run src/components/map` 실패 확인 → 구현 → 통과 → 커밋
+- [x] `npx vitest run src/components/map` 실패 확인 → 구현 → 통과 → 커밋
 
 ### Task 2: 필터·명소·빈 목록
 
@@ -56,12 +56,12 @@
 **Interfaces — Produces:** `Chip({ active, color, onClick, className?, children })`(`aria-pressed`), `FacilityChip({ type, active, onToggle })`,
 `MapBrowsePanel`·`MapBrowseList`의 `empty: { text: string; onRetry?: () => void }`
 
-- [ ] E2E: 필터가 두 칸 다 펼쳐 시작하고 시설이 위다. 체크박스가 없고 안내 줄이 있다. 375×667에서 필터 패널이 스크롤되지 않는다. 첫 화면에 명소가 없고 지도 버튼
+- [x] E2E: 필터가 두 칸 다 펼쳐 시작하고 시설이 위다. 체크박스가 없고 안내 줄이 있다. 375×667에서 필터 패널이 스크롤되지 않는다. 첫 화면에 명소가 없고 지도 버튼
       "명소"와 명소 검색이 켠다. 펼친 웹의 목록 버튼에 0이 없다. 시설 API 실패면 목록에 "다시 시도"가 있고 누르면 "위쪽 버튼이나 필터에서…"로 바뀐다.
       펼친 웹 1024×600에서 필터가 목록 버튼·로고를 덮지 않는다.
-- [ ] 구현: `showLandmarks` 초깃값 `false`, `filterSections` 둘 다 `true`, 경사도 다음에 명소 버튼, `handleSearchLandmark`에서 명소 켜기, 필터 최대 높이
+- [x] 구현: `showLandmarks` 초깃값 `false`, `filterSections` 둘 다 `true`, 경사도 다음에 명소 버튼, `handleSearchLandmark`에서 명소 켜기, 필터 최대 높이
       `calc(100dvh - 258px)`(위 98 + 목록 버튼 위 160)
-- [ ] 기존 시험을 새 시작 상태에 맞춘다. 칩은 `#map-filter-panel` 안에서 찾는다 → 통과 → 커밋
+- [x] 기존 시험을 새 시작 상태에 맞춘다. 칩은 `#map-filter-panel` 안에서 찾는다 → 통과 → 커밋
 
 ### Task 3: 상단 시설 줄
 
@@ -69,20 +69,20 @@
 
 **Interfaces — Consumes:** `quickFacilityTypes`, `FacilityChip`. **Produces:** `.ku-quick-bar`(자리, 폭 컨테이너)와 `.ku-quick-bar-track`(`role="group"`, 스크롤)
 
-- [ ] E2E: 줄 ↔ 필터 양방향, 0곳인 종류는 줄에 없고 필터에 있음, 네 화면 × ko·en에서 언어 버튼·버튼 열과 겹치지 않음, 글자 150% 한 줄, 틈에서 시작한 터치
+- [x] E2E: 줄 ↔ 필터 양방향, 0곳인 종류는 줄에 없고 필터에 있음, 네 화면 × ko·en에서 언어 버튼·버튼 열과 겹치지 않음, 글자 150% 한 줄, 틈에서 시작한 터치
       밀기가 줄만 움직임, 끝까지 밀면 마지막 버튼이 보임, 검색 패널·상세가 열린 동안 없음, 1280×800 접힘·펼침에서 밀 것이 없음, 768×800·1024×768 펼침에서
       상세를 열면 없고 닫으면 돌아옴
-- [ ] 구현: 모바일은 `(bar && (상세 || 검색 패널))`이면 그리지 않는다. 웹 숨김은 `container-type: inline-size`와 `@container (max-width: 239px)`
-- [ ] 통과 → 커밋
+- [x] 구현: 모바일은 `(bar && (상세 || 검색 패널))`이면 그리지 않는다. 웹 숨김은 `container-type: inline-size`와 `@container (max-width: 239px)`
+- [x] 통과 → 커밋
 
 ### Task 4: 지도 버튼 열
 
 **Files:** Modify `Map.tsx`, `FeedbackButton.tsx`, `map-ui.css`, `translations.ts`. Test `e2e/first-screen.spec.ts`, `map-button-labels` · `font-scale` · `mobile-fixes` ·
 `building-label-emphasis`
 
-- [ ] E2E: 375×550 · 375×530 · 375×480 · 740×360에서 확대·축소가 보이고 눌러 배율이 바뀐다. 530에는 피드백이, 480에는 위성도 없다. 가로에서 버튼 줄이 출처 표기와
+- [x] E2E: 375×550 · 375×530 · 375×480 · 740×360에서 확대·축소가 보이고 눌러 배율이 바뀐다. 530에는 피드백이, 480에는 위성도 없다. 가로에서 버튼 줄이 출처 표기와
       겹치지 않는다. 영어 이름이 `Zoom in`이다. 1024×640에는 확대가 있고 1024×600에는 없으며 언어 상자에 닿지 않는다.
-- [ ] 구현 → 기존 차례·높이 단언 갱신 → 통과 → 커밋
+- [x] 구현 → 기존 차례·높이 단언 갱신 → 통과 → 커밋
 
 ### Task 5: 정보창과 오류 배너
 
@@ -91,13 +91,13 @@
 **Interfaces — Consumes:** `popupInsets`. **Produces:** `POPUP_AUTO_PAN`(두 `Popup` 옵션. react-leaflet이 바뀐 옵션을 반영하지 않아 읽을 때마다 계산하는
 접근자다), `PopupInsets({ layout, detailOpen, onOpenChange })`(지도 안에서 최대 높이 변수를 맞추고 열림을 알린다)
 
-- [ ] E2E: 375×550에서 오른쪽 끝 시설과 사진 명소, 740×360에서 사진 명소의 정보창이 상단 줄·아래 메뉴·버튼과 겹치지 않고 닫기가 눌린다. 가로에서는 그동안 버튼 줄이 없다.
+- [x] E2E: 375×550에서 오른쪽 끝 시설과 사진 명소, 740×360에서 사진 명소의 정보창이 상단 줄·아래 메뉴·버튼과 겹치지 않고 닫기가 눌린다. 가로에서는 그동안 버튼 줄이 없다.
       오류 배너는 상단 줄 아래다.
-- [ ] 구현 → 통과 → 커밋
+- [x] 구현 → 통과 → 커밋
 
 ### Task 6: 문서와 전체 확인
 
-- [ ] 11장의 PR 1 항목에 날짜와 이 설계의 장을 적는다. 구현하며 달라진 규칙은 설계에 고친다.
-- [ ] 바뀐 이름·값을 역추적한다(`git grep`).
-- [ ] `npm run lint`, `typecheck`, `format:check`, `test`, 전체 `test:e2e`
+- [x] 11장의 PR 1 항목에 날짜와 이 설계의 장을 적는다. 구현하며 달라진 규칙은 설계에 고친다.
+- [x] 바뀐 이름·값을 역추적한다(`git grep`).
+- [x] `npm run lint`, `typecheck`, `format:check`, `test`, 전체 `test:e2e`
 - [ ] 이 계획은 PR을 병합할 때 `git rm`한다.
