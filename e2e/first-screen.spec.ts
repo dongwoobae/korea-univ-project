@@ -59,13 +59,49 @@ test.describe("필터와 명소(설계 2·3장)", () => {
     await expect(headings).toHaveText(["배리어프리 시설", "캠퍼스 영역"]);
     for (const heading of await headings.all())
       await expect(heading).toHaveAttribute("aria-expanded", "true");
-    await expect(filterPanel(page).locator(".ku-chip")).toHaveCount(10);
+    // 칸마다 "전체"가 하나씩 더 있다
+    await expect(filterPanel(page).locator(".ku-chip")).toHaveCount(12);
     await expect(filterPanel(page).getByRole("checkbox")).toHaveCount(0);
     await expect(filterPanel(page)).toContainText("지도 오른쪽 버튼에서");
     const overflow = await page
       .locator(".ku-menu-panel")
       .evaluate((element) => element.scrollHeight - element.clientHeight);
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test("전체는 그 칸만 모두 켜고, 하나라도 꺼지면 풀리고, 다시 누르면 모두 끈다", async ({
+    page,
+  }) => {
+    await installMockBackend(page);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openMap(page);
+    await menuButton(page, /^필터/).click();
+    for (const [section, other] of [
+      ["배리어프리 시설", "캠퍼스 영역"],
+      ["캠퍼스 영역", "배리어프리 시설"],
+    ]) {
+      const chips = filterPanel(page)
+        .locator(".ku-filter-section")
+        .filter({ hasText: section })
+        .locator(".ku-chip");
+      const on = chips.and(page.locator("[aria-pressed=true]"));
+      const all = filterPanel(page).getByRole("button", {
+        name: `${section} 전체`,
+      });
+      const total = await chips.count();
+      await all.click();
+      await expect(on).toHaveCount(total);
+      await expect(
+        filterPanel(page).getByRole("button", { name: `${other} 전체` }),
+      ).toHaveAttribute("aria-pressed", "false");
+      await chips.last().click();
+      await expect(all).toHaveAttribute("aria-pressed", "false");
+      await expect(on).toHaveCount(total - 2);
+      await all.click();
+      await expect(on).toHaveCount(total);
+      await all.click();
+      await expect(on).toHaveCount(0);
+    }
   });
 
   test("첫 화면에 명소가 없고 지도 버튼이 켜고 끈다", async ({ page }) => {

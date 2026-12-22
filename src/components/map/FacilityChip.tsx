@@ -11,12 +11,14 @@ export function Chip({
   color,
   onClick,
   className = "",
+  ariaLabel,
   children,
 }: {
   active: boolean;
   color: string;
   onClick: () => void;
   className?: string;
+  ariaLabel?: string;
   children: ReactNode;
 }) {
   return (
@@ -25,6 +27,7 @@ export function Chip({
       type="button"
       data-active={active}
       aria-pressed={active}
+      aria-label={ariaLabel}
       onClick={onClick}
       style={{ "--chip-color": color } as CSSProperties}
     >
