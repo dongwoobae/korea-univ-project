@@ -1,0 +1,87 @@
+name: Database backup
+
+# 복원 절차와 백업에 들어가지 않는 것: docs/database-backup.md
+on:
+  schedule:
+    # 매일 18:17 UTC = 03:17 KST
+    - cron: "17 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Dump, upload and test restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    # 마이그레이션 잡과 그룹을 나눈다. 한 그룹에서는 대기 중인 실행이 하나만 남아,
+    # 백업이 대기 중인 마이그레이션을 취소시킬 수 있다.
+    concurrency:
+      group: database-backup
+      cancel-in-progress: false
+    env:
+      BACKUP_BUCKET: korea-univ-db-backup
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check backup storage secrets
+        shell: bash
+        env:
+          ENDPOINT: ${{ secrets.BACKUP_R2_ENDPOINT }}
+          ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [[ -z "$ENDPOINT" || -z "$ACCESS_KEY_ID" || -z "$SECRET_ACCESS_KEY" ]]; then
+            echo "::error::Configure the BACKUP_R2_* secrets. See docs/database-backup.md."
+            exit 1
+          fi
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v2
+        with:
+          version: 2.109.1
+          github-token: ${{ github.token }}
+
+      - name: Build masked database connection
+        shell: bash
+        env:
+          SUPABASE_DB_URL_TEMPLATE: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/build-supabase-db-url.sh
+
+      - name: Dump production database
+        shell: bash
+        run: bash scripts/dump-db-backup.sh "$RUNNER_TEMP/backup"
+
+      # 저장소가 공개라 산출물(artifact)로 올리면 누구나 받는다. 비공개 버킷에만 둔다.
+      # 복원 시험보다 먼저 올린다. 시험이 깨진 날에도 덤프는 남아야 한다.
+      - name: Upload to private R2 bucket
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ secrets.BACKUP_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/$(date -u +%Y-%m-%dT%H%M%SZ).tar.gz"
+          tar -czf "$archive" -C "$RUNNER_TEMP/backup" .
+          aws s3 cp "$archive" "s3://$BACKUP_BUCKET/db/" --no-progress
+
+      - name: Start empty local database
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/restore/supabase"
+          cp supabase/config.toml "$RUNNER_TEMP/restore/supabase/"
+          supabase db start --workdir "$RUNNER_TEMP/restore"
+
+      - name: Test restore
+        shell: bash
+        run: |
+          bash scripts/restore-db-backup.sh "$RUNNER_TEMP/backup" \
+            "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
