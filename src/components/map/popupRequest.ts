@@ -8,21 +8,20 @@ export function createPopupRequests<Marker extends { openPopup(): unknown }>({
   defer,
 }: {
   isOnMap: (marker: Marker) => boolean;
-  onOpen: (marker: Marker, label: string) => void;
+  onOpen: (marker: Marker) => void;
   /** 마커가 놓이는 순간에는 열지 않는다. React가 효과를 정리했다 다시 돌리면(StrictMode) 방금 연 정보창이 마커와 함께 닫힌다 */
   defer: (run: () => void) => void;
 }) {
   const markers = new Map<string, Marker>();
-  let pending: { key: string; label: string; arrived: boolean } | null = null;
+  let pending: { key: string; arrived: boolean } | null = null;
 
   function tryOpen() {
     if (!pending?.arrived) return;
     const marker = markers.get(pending.key);
     if (!marker || !isOnMap(marker)) return;
-    const { label } = pending;
     pending = null;
     marker.openPopup();
-    onOpen(marker, label);
+    onOpen(marker);
   }
 
   return {
@@ -31,8 +30,8 @@ export function createPopupRequests<Marker extends { openPopup(): unknown }>({
       markers.set(key, marker);
       if (pending?.key === key) defer(tryOpen);
     },
-    start(key: string, label: string) {
-      pending = { key, label, arrived: false };
+    start(key: string) {
+      pending = { key, arrived: false };
     },
     arrive() {
       if (pending) pending.arrived = true;

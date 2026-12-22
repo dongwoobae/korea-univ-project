@@ -22,7 +22,7 @@ describe("고른 곳의 정보창", () => {
     ["마커가 먼저 그려짐", ["register", "arrive"]],
   ])("이동이 끝나고 마커가 있을 때 한 번만 연다: %s", (_name, order) => {
     const target = marker();
-    requests.start("facility-a", "본관 화장실");
+    requests.start("facility-a");
     for (const [index, step] of order.entries()) {
       if (step === "arrive") requests.arrive();
       else requests.register("facility-a", target);
@@ -30,14 +30,14 @@ describe("고른 곳의 정보창", () => {
     }
     requests.arrive();
     expect(target.openPopup).toHaveBeenCalledTimes(1);
-    expect(opened).toHaveBeenCalledWith(target, "본관 화장실");
+    expect(opened).toHaveBeenCalledWith(target);
   });
 
   it("지도에서 빠진 옛 마커는 열지 않고 새 마커를 기다린다", () => {
     const old = marker();
     requests.register("facility-a", old);
     old.onMap = false;
-    requests.start("facility-a", "화장실");
+    requests.start("facility-a");
     requests.arrive();
     expect(old.openPopup).not.toHaveBeenCalled();
     const fresh = marker();
@@ -48,8 +48,8 @@ describe("고른 곳의 정보창", () => {
   it("다른 것을 고르면 나중 것만 열고, 취소하면 열지 않는다", () => {
     const first = marker();
     const second = marker();
-    requests.start("facility-a", "가");
-    requests.start("landmark-b", "나");
+    requests.start("facility-a");
+    requests.start("landmark-b");
     requests.arrive();
     requests.register("facility-a", first);
     expect(first.openPopup).not.toHaveBeenCalled();

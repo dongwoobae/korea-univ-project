@@ -13,7 +13,7 @@
   background: var(--ku-bg);
 }
 
-/* 다크 타일의 땅(#0e0e0e)과 건물(#393939)에서 3:1을 지키는 가장 어두운 회색이다. 위성은 다크 모드여도 흰 테두리를 둔다
+/* 다크 타일의 땅(#0e0e0e)과 건물(#393939)에서 3:1을 지키는 어두운 회색이다. 위성은 다크 모드여도 흰 테두리를 둔다
    (docs/specs/2026-12-22-ux-improvements-design.md 6장) */
 .ku-map-shell[data-dark-map="true"] {
   --ku-marker-ring: #8f8780;
@@ -757,6 +757,9 @@
   bottom: 50px;
   left: 0;
   width: min(400px, calc(100vw - 40px));
+  /* 넘치면 목록만 줄고 머리말과 "모두 보기"는 남는다 */
+  display: flex;
+  flex-direction: column;
   /* 아래 160(목록 버튼 위) + 위 80(상단 시설 줄) */
   max-height: min(460px, calc(100dvh - 240px));
   overflow: hidden;
@@ -768,6 +771,7 @@
 }
 .ku-map-browse-heading {
   display: flex;
+  flex: none;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
@@ -797,7 +801,7 @@
   cursor: pointer;
 }
 .ku-map-browse-list {
-  max-height: min(350px, calc(100dvh - 340px));
+  min-height: 0;
   overflow-y: auto;
   list-style: none;
 }
@@ -871,6 +875,7 @@
 /* 화면 밖에 있는 켠 시설·명소. 누르면 모두 보이게 지도를 맞춘다 */
 .ku-map-browse-outside {
   display: block;
+  flex: none;
   width: 100%;
   min-height: 48px;
   padding: 0 16px;
@@ -999,7 +1004,6 @@
   box-shadow: none;
 }
 .ku-menu-panel .ku-map-browse-list {
-  max-height: none;
   overflow: visible;
 }
 /* 접힌 줄·아래 줄의 패널 안 조작은 44px 이상(멘토링 설계 6.4). 펼친 모습은 지금 크기 그대로다 */

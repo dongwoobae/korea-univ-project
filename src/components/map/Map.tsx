@@ -746,6 +746,7 @@ export default function Map() {
       setToast({ message: t("locateUnsupported"), type: "info" });
       return;
     }
+    cancelPopupRequest();
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
@@ -812,6 +813,9 @@ export default function Map() {
   function moveAndOpenPopup(target: PopupTarget) {
     menu.closeAndRestoreFocus();
     const map = mapToMove();
+    // 펼친 메뉴는 초점이 검색창에 남는다. 거기로 돌아오면 고른 결과 목록이 다시 펼쳐진다
+    if (document.activeElement instanceof HTMLInputElement)
+      map?.getContainer().focus({ preventScroll: true });
     requestPopup(target);
     map?.flyTo([target.lat, target.lng], 18, { animate: true });
   }

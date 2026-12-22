@@ -19,6 +19,16 @@ let returnFocus: HTMLElement | null = null;
 /** 고른 순간 초점이 있던 곳. 그사이 사용자가 옮겼으면 뺏지 않는다 */
 let focusWhenPicked: Element | null = null;
 let target: PopupTarget | null = null;
+/** 고른 뒤 이동이 시작됐는지. flyTo는 시작하며 하던 이동을 끝내 그 moveend가 먼저 온다 */
+let departed = false;
+let pickedAt = 0;
+/** 목록 줄을 두 번 누르면 둘째 누름은 목록이 닫힌 자리의 지도에 닿는다. 이 사이의 누름은 지도에 넘기지 않는다 */
+const DOUBLE_PRESS_MS = 500;
+
+/** 정보창 제목의 id. 정보창의 접근 이름이 여기서 온다 */
+export function popupTitleId(key: string) {
+  return `popup-title-${key}`;
+}
 
 function popupContent(popup: HTMLElement) {
   return popup.querySelector<HTMLElement>(".leaflet-popup-content");
@@ -36,14 +46,16 @@ function keepFocusOnClose(event: MouseEvent) {
 const requests: Requests = createPopupRequests<L.Marker>({
   isOnMap: (marker) => Boolean(marker.getElement()?.isConnected),
   defer: (run) => requestAnimationFrame(run),
-  onOpen(marker, label) {
+  onOpen(marker) {
     const popup = marker.getPopup()?.getElement();
     const content = popup && popupContent(popup);
-    if (!content) return;
+    if (!content || !target) return;
     popup.addEventListener("click", keepFocusOnClose, true);
     content.tabIndex = -1;
     content.setAttribute("role", "group");
-    content.setAttribute("aria-label", label);
+    // 제목을 가리켜 언어를 바꾸면 따라간다. 처음 여는 순간에는 제목이 아직 없어 고른 이름을 읽는다
+    content.setAttribute("aria-labelledby", popupTitleId(target.key));
+    content.setAttribute("aria-label", target.label);
     const { activeElement } = document;
     if (activeElement !== focusWhenPicked && activeElement !== document.body)
       return;
@@ -59,13 +71,32 @@ export const cancelPopupRequest = requests.cancel;
 /** 초점을 되돌린 뒤, 지도를 옮기기 전에 부른다. 이미 그 자리면 이동이 그 자리에서 끝난다 */
 export function requestPopup(next: PopupTarget) {
   target = next;
+  departed = false;
+  pickedAt = performance.now();
   focusWhenPicked = document.activeElement;
-  requests.start(next.key, next.label);
+  requests.start(next.key);
 }
 
-// 아래 둘은 구성 요소 밖에 둔다. React Compiler는 구성 요소 안에서 읽는 모듈 변수를 바뀌지 않는 값으로 보고 읽고 비우는 차례를 바꾼다
+// 아래 처리기들은 구성 요소 밖에 둔다. React Compiler는 구성 요소 안에서 읽는 모듈 변수를 바뀌지 않는 값으로 보고 읽고 비우는 차례를 바꾼다
+function justPicked() {
+  return performance.now() - pickedAt < DOUBLE_PRESS_MS;
+}
+
+function handlePointerDown() {
+  if (!justPicked()) cancelPopupRequest();
+}
+
+/** 넘기면 그 자리의 건물이 열리거나 두 번 눌러 확대가 이동을 끊는다 */
+function swallowSecondPress(event: MouseEvent) {
+  if (justPicked()) event.stopImmediatePropagation();
+}
+
+function handleMoveStart() {
+  departed = true;
+}
+
 function handleMoveEnd({ target: map }: L.LeafletEvent) {
-  if (!requests.pendingKey() || !target) return;
+  if (!requests.pendingKey() || !target || !departed) return;
   // 창 크기 변경처럼 가는 도중에 끼어든 moveend는 넘긴다
   if (map.getZoom() < 18 || !map.getBounds().contains(target)) return;
   requests.arrive();
@@ -85,17 +116,27 @@ export default function PopupRequests() {
   const map = useMap();
   useEffect(() => {
     const container = map.getContainer();
-    const handlers = { moveend: handleMoveEnd, popupclose: handlePopupClose };
+    const handlers = {
+      movestart: handleMoveStart,
+      dragstart: cancelPopupRequest,
+      popupopen: cancelPopupRequest,
+      moveend: handleMoveEnd,
+      popupclose: handlePopupClose,
+    };
     map.on(handlers);
-    // 끌기·휠·두 손가락·두 번 누르기·마커 누르기·키보드 이동이 모두 여기를 지난다
-    const interruptions = ["pointerdown", "wheel", "keydown"] as const;
-    for (const name of interruptions)
-      container.addEventListener(name, cancelPopupRequest, { passive: true });
+    container.addEventListener("pointerdown", handlePointerDown);
+    container.addEventListener("wheel", cancelPopupRequest, { passive: true });
+    container.addEventListener("keydown", cancelPopupRequest);
+    container.addEventListener("click", swallowSecondPress, true);
+    container.addEventListener("dblclick", swallowSecondPress, true);
     return () => {
       cancelPopupRequest();
       map.off(handlers);
-      for (const name of interruptions)
-        container.removeEventListener(name, cancelPopupRequest);
+      container.removeEventListener("pointerdown", handlePointerDown);
+      container.removeEventListener("wheel", cancelPopupRequest);
+      container.removeEventListener("keydown", cancelPopupRequest);
+      container.removeEventListener("click", swallowSecondPress, true);
+      container.removeEventListener("dblclick", swallowSecondPress, true);
     };
   }, [map]);
   return null;

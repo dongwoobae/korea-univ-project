@@ -15,7 +15,7 @@ import {
 import { useFacilityTypes } from "@/lib/facilityTypesStore";
 import { FACILITY_CLUSTER_ICON_SVG, sizedIconSvg } from "@/lib/mapIcons";
 import { POPUP_AUTO_PAN } from "./PopupInsets";
-import { registerMarker } from "./PopupRequests";
+import { popupTitleId, registerMarker } from "./PopupRequests";
 
 // divIcon은 키별로 캐시해 참조를 유지 — 렌더마다 새 인스턴스를 만들면
 // react-leaflet이 매번 setIcon으로 마커 DOM을 교체한다.
@@ -71,7 +71,10 @@ const FacilityPopup = memo(function FacilityPopup({
 }) {
   return (
     <Popup {...POPUP_AUTO_PAN}>
-      <div style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}>
+      <div
+        id={popupTitleId(`facility-${f.id}`)}
+        style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}
+      >
         {localized(
           f.name ?? f.facility_types?.label,
           f.name_en ?? f.facility_types?.label_en,

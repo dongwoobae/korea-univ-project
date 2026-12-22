@@ -15,7 +15,7 @@ import {
 } from "@/lib/mapIcons";
 import { LandmarkEmoji } from "./iconography";
 import { POPUP_AUTO_PAN } from "./PopupInsets";
-import { registerMarker } from "./PopupRequests";
+import { popupTitleId, registerMarker } from "./PopupRequests";
 
 function escapeHtml(value: string): string {
   return value
@@ -96,6 +96,7 @@ const LandmarkPopup = memo(function LandmarkPopup({
     <Popup {...POPUP_AUTO_PAN}>
       <div style={{ minWidth: 180, maxWidth: 240 }}>
         <div
+          id={popupTitleId(`landmark-${landmark.id}`)}
           style={{
             display: "flex",
             alignItems: "center",
