@@ -15,6 +15,7 @@ import {
 import { useFacilityTypes } from "@/lib/facilityTypesStore";
 import { FACILITY_CLUSTER_ICON_SVG, sizedIconSvg } from "@/lib/mapIcons";
 import { POPUP_AUTO_PAN } from "./PopupInsets";
+import { popupTitleId, registerMarker } from "./PopupRequests";
 
 // divIcon은 키별로 캐시해 참조를 유지 — 렌더마다 새 인스턴스를 만들면
 // react-leaflet이 매번 setIcon으로 마커 DOM을 교체한다.
@@ -34,7 +35,7 @@ const facilityMarkerIcon = (style: FacilityStyle, id: string) =>
   cachedIcon(`facility|${style.icon}|${style.color}|${id}`, () =>
     L.divIcon({
       className: "",
-      html: `<div data-testid="facility-marker-${id}" style="width:34px;height:34px;background:${style.color};border:2px solid white;border-radius:50% 50% 50% 4px;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 7px rgba(28,25,23,0.28);transform:rotate(-45deg);"><span aria-hidden="true" style="display:flex;transform:rotate(45deg)">${facilityIconSvg(style.icon, 17)}</span></div>`,
+      html: `<div data-testid="facility-marker-${id}" style="width:34px;height:34px;background:${style.color};border:2px solid var(--ku-marker-ring);border-radius:50% 50% 50% 4px;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 7px rgba(28,25,23,0.28);transform:rotate(-45deg);"><span aria-hidden="true" style="display:flex;transform:rotate(45deg)">${facilityIconSvg(style.icon, 17)}</span></div>`,
       iconAnchor: [17, 30],
       popupAnchor: [0, -30],
     }),
@@ -70,7 +71,10 @@ const FacilityPopup = memo(function FacilityPopup({
 }) {
   return (
     <Popup {...POPUP_AUTO_PAN}>
-      <div style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}>
+      <div
+        id={popupTitleId(`facility-${f.id}`)}
+        style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}
+      >
         {localized(
           f.name ?? f.facility_types?.label,
           f.name_en ?? f.facility_types?.label_en,
@@ -186,6 +190,9 @@ function FacilityMarkers({
             title={name}
             alt={name}
             zIndexOffset={500}
+            eventHandlers={{
+              add: ({ target }) => registerMarker(`facility-${f.id}`, target),
+            }}
           >
             <FacilityPopup facility={f} lang={lang} />
           </Marker>

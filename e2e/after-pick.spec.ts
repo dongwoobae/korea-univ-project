@@ -1,0 +1,164 @@
+import { expect, test, type Page } from "@playwright/test";
+import { installMockBackend } from "./support/mockBackend";
+
+// 설계: docs/specs/2026-12-22-ux-improvements-design.md 5·6장
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+});
+
+async function openMap(page: Page) {
+  await page.goto("/");
+  await expect(page.locator(".ku-quick-bar")).toBeVisible();
+  await expect(page.locator(".ku-map-loading")).toHaveCount(0);
+}
+
+function quick(page: Page, name: string) {
+  return page.locator(".ku-quick-bar").getByRole("button", { name });
+}
+
+/** 마커도 같은 이름의 버튼이라 목록 안에서 찾는다 */
+function browseRow(page: Page, name: string) {
+  return page.locator(".ku-map-browse-list button", { hasText: name });
+}
+
+function menuButton(page: Page, name: RegExp) {
+  return page
+    .getByRole("navigation", { name: "지도 메뉴" })
+    .getByRole("button", { name });
+}
+
+test("목록에서 고르면 묶음이 풀리고 정보창이 열려 초점이 들어가며, 닫으면 목록 버튼으로 돌아온다", async ({
+  page,
+}) => {
+  await installMockBackend(page);
+  await openMap(page);
+  await quick(page, "엘리베이터").click();
+  await quick(page, "경사로").click();
+  await expect(page.getByTestId("facility-marker-cluster")).toHaveCount(1);
+
+  const popup = page.locator(".leaflet-popup-content");
+  // 가는 사이 그 종류를 끄면 열지 않는다
+  await menuButton(page, /^목록/).click();
+  await browseRow(page, "중앙광장 경사로").click();
+  await quick(page, "경사로").click();
+  await expect(page.locator(".ku-map-shell")).toHaveAttribute(
+    "data-building-labels-visible",
+    "true",
+  );
+  await quick(page, "경사로").click();
+  await expect(
+    page.locator('[data-testid="facility-marker-f-installed"]'),
+  ).toBeVisible();
+  // 버리지 않은 요청은 마커가 놓인 다음 프레임에 열린다
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  await expect(popup).toHaveCount(0);
+
+  await page.getByRole("button", { name: "축소" }).click();
+  await expect(page.getByTestId("facility-marker-cluster")).toHaveCount(1);
+  await menuButton(page, /^목록/).click();
+  const row = browseRow(page, "중앙 엘리베이터");
+  await expect(row).toContainText("중앙도서관 · 1층 · 엘리베이터");
+  await row.click();
+  await expect(popup).toContainText("중앙 엘리베이터");
+  await expect(popup).toBeFocused();
+  await expect(popup).toHaveAccessibleName("중앙 엘리베이터");
+  await page.locator(".leaflet-popup-close-button").click();
+  await expect(menuButton(page, /^목록/)).toBeFocused();
+
+  // 이미 그 자리여서 지도가 움직이지 않아도 열린다
+  await menuButton(page, /^목록/).click();
+  await browseRow(page, "중앙 엘리베이터").click();
+  await expect(popup).toBeFocused();
+});
+
+test("목록 줄을 두 번 눌러도 정보창이 열린다", async ({ page }) => {
+  await installMockBackend(page);
+  await openMap(page);
+  await quick(page, "엘리베이터").click();
+  await menuButton(page, /^목록/).click();
+  await browseRow(page, "중앙 엘리베이터").dblclick();
+  await expect(page.locator(".leaflet-popup-content")).toContainText(
+    "중앙 엘리베이터",
+  );
+});
+
+test("검색한 명소는 꺼져 있어도 정보창까지 열린다", async ({ page }) => {
+  await installMockBackend(page);
+  await openMap(page);
+  await menuButton(page, /^검색/).click();
+  await page.getByPlaceholder("건물 검색...").fill("다람쥐길");
+  await page.locator('.ku-search-result[data-kind="landmark"]').click();
+  await expect(page.locator(".leaflet-popup-content")).toContainText(
+    "학생들이 쉬어가는 길",
+  );
+});
+
+test("펼친 웹에서 검색한 명소의 정보창을 닫아도 결과 목록이 다시 펼쳐지지 않고, 정보창 이름은 언어를 따라간다", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await installMockBackend(page);
+  await openMap(page);
+  await page.getByPlaceholder("건물 검색...").fill("다람쥐길");
+  await page.locator('.ku-search-result[data-kind="landmark"]').click();
+  const popup = page.locator(".leaflet-popup-content");
+  await expect(popup).toBeFocused();
+  await expect(popup).toHaveAccessibleName("다람쥐길");
+  await page.getByTitle("English").click();
+  await expect(popup).toHaveAccessibleName("Squirrel Trail");
+  await popup.focus();
+  await page.locator(".leaflet-popup-close-button").click();
+  await expect(page.locator(".leaflet-container")).toBeFocused();
+  await expect(page.locator(".ku-search-results")).toHaveCount(0);
+});
+
+test("화면 밖 시설 수를 알리고 누르면 모두 보이게 맞춘다", async ({ page }) => {
+  const state = await installMockBackend(page);
+  const base = state.facilities.find(({ id }) => id === "f-installed")!;
+  state.facilities.push(
+    { ...base, id: "f-north", lat: 37.5965, lng: 127.031 },
+    { ...base, id: "f-east", lat: 37.5894, lng: 127.039 },
+  );
+  await openMap(page);
+  await quick(page, "경사로").click();
+  await menuButton(page, /^목록/).click();
+  await page.getByRole("button", { name: "화면 밖 2곳 · 모두 보기" }).click();
+  await expect(menuButton(page, /^목록/)).toHaveAccessibleName("목록 (3)");
+  await menuButton(page, /^목록/).click();
+  await expect(page.getByRole("button", { name: /모두 보기/ })).toHaveCount(0);
+});
+
+test("펼친 웹에서 목록이 길어도 모두 보기가 잘리지 않는다", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 650 });
+  const state = await installMockBackend(page);
+  const base = state.facilities.find(({ id }) => id === "f-installed")!;
+  for (let index = 0; index < 8; index += 1)
+    state.facilities.push({ ...base, id: `f-near-${index}` });
+  state.facilities.push({ ...base, id: "f-far", lat: 37.5965, lng: 127.045 });
+  await openMap(page);
+  await quick(page, "경사로").click();
+  await page.locator(".ku-map-browse-trigger").click();
+  await expect(page.getByRole("button", { name: /모두 보기/ })).toBeInViewport({
+    ratio: 1,
+  });
+});
+
+test("다크 지도의 마커 테두리는 회색이고 위성에서는 흰색이다", async ({
+  page,
+}) => {
+  await installMockBackend(page, { theme: "dark" });
+  await openMap(page);
+  await quick(page, "경사로").click();
+  const marker = page.locator('[data-testid="facility-marker-f-installed"]');
+  await expect(marker).toHaveCSS("border-top-color", "rgb(143, 135, 128)");
+  await page.getByRole("button", { name: "위성 지도로 전환" }).click();
+  await expect(marker).toHaveCSS("border-top-color", "rgb(255, 255, 255)");
+});

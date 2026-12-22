@@ -154,7 +154,7 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
     ).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("검색·즐겨찾기·목록에서 고르면 닫고 그 자리로 가며 초점은 줄 버튼으로, 검색어는 남는다", async ({
+  test("검색·즐겨찾기·목록에서 고르면 닫고 그 자리로 가며 초점은 명소면 정보창, 건물이면 줄 버튼으로 가고 검색어는 남는다", async ({
     page,
   }) => {
     await seedFavorites(page);
@@ -166,7 +166,8 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
     await input.fill("다람쥐길");
     await page.locator('.ku-search-result[data-kind="landmark"]').click();
     await expect(page.locator("#map-search-panel")).toHaveCount(0);
-    await expect(menuButton(page, "검색")).toBeFocused();
+    // 명소는 정보창까지 열려 초점이 그리 간다(docs/specs/2026-12-22-ux-improvements-design.md 5.1)
+    await expect(page.locator(".leaflet-popup-content")).toBeFocused();
     await menuButton(page, "검색").click();
     await expect(input).toHaveValue("다람쥐길");
 
@@ -186,7 +187,7 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
     await menuButton(page, /^목록/).click();
     await page.getByRole("button", { name: /다람쥐길.*지도 보기/ }).click();
     await expect(page.locator("#map-browse-panel")).toHaveCount(0);
-    await expect(menuButton(page, /^목록/)).toBeFocused();
+    await expect(page.locator(".leaflet-popup-content")).toBeFocused();
   });
 });
 

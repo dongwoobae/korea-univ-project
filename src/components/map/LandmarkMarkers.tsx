@@ -15,6 +15,7 @@ import {
 } from "@/lib/mapIcons";
 import { LandmarkEmoji } from "./iconography";
 import { POPUP_AUTO_PAN } from "./PopupInsets";
+import { popupTitleId, registerMarker } from "./PopupRequests";
 
 function escapeHtml(value: string): string {
   return value
@@ -48,7 +49,7 @@ const landmarkMarkerIcon = (
     () =>
       L.divIcon({
         className: "",
-        html: `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap"><div data-testid="landmark-marker-${escapeHtml(landmark.id)}" style="width:30px;height:30px;background:white;border:2px solid #C08A2D;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#C08A2D;box-shadow:0 2px 7px rgba(28,25,23,0.22);"><span aria-hidden="true" style="display:flex;font-size:15px;line-height:1">${escapeHtml(emoji)}</span></div>${showLabel ? `<span data-testid="landmark-label" style="padding:2px 5px;border-radius:var(--ku-radius);color:#7A5C16;background:rgba(255,255,255,.92);box-shadow:0 1px 3px rgba(28,25,23,.12);font:700 ${scaledFontSize(10.5)} Pretendard,sans-serif">${escapeHtml(name)}</span>` : ""}</div>`,
+        html: `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap"><div data-testid="landmark-marker-${escapeHtml(landmark.id)}" style="width:30px;height:30px;background:var(--ku-landmark-bg);border:2px solid #C08A2D;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#C08A2D;box-shadow:0 2px 7px rgba(28,25,23,0.22);"><span aria-hidden="true" style="display:flex;font-size:15px;line-height:1">${escapeHtml(emoji)}</span></div>${showLabel ? `<span data-testid="landmark-label" style="padding:2px 5px;border-radius:var(--ku-radius);color:var(--ku-landmark-label);background:var(--ku-landmark-label-bg);box-shadow:0 1px 3px rgba(28,25,23,.12);font:700 ${scaledFontSize(10.5)} Pretendard,sans-serif">${escapeHtml(name)}</span>` : ""}</div>`,
         iconAnchor: [17, 17],
         popupAnchor: [0, -20],
       }),
@@ -95,6 +96,7 @@ const LandmarkPopup = memo(function LandmarkPopup({
     <Popup {...POPUP_AUTO_PAN}>
       <div style={{ minWidth: 180, maxWidth: 240 }}>
         <div
+          id={popupTitleId(`landmark-${landmark.id}`)}
           style={{
             display: "flex",
             alignItems: "center",
@@ -211,6 +213,10 @@ function LandmarkMarkers({
             title={name ?? landmark.name}
             alt={name ?? landmark.name}
             zIndexOffset={650}
+            eventHandlers={{
+              add: ({ target }) =>
+                registerMarker(`landmark-${landmark.id}`, target),
+            }}
           >
             <LandmarkPopup landmark={landmark} lang={lang} />
           </Marker>

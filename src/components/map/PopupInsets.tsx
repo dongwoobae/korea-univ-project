@@ -18,7 +18,7 @@ let context: {
   legendOpen: false,
 };
 
-function currentInsets() {
+export function currentInsets() {
   return popupInsets({
     ...context,
     kind: !isCompactViewport()
