@@ -48,19 +48,14 @@ export function menuLayout(isMobile: boolean, collapsed: boolean): MenuLayout {
   return collapsed ? "rail" : "expanded";
 }
 
-/** 기본값에서 벗어난 조건 수. 명소 표시는 기본값이 true라 숨겼을 때만 센다 — 첫 로드가 0이다 */
+/** 필터 패널에서 켠 조건 수. 명소·경사도는 지도 버튼이라 세지 않는다 */
 export function activeFilterCount(filters: {
   activeCampuses: CampusFlags;
   activeTypes: Record<string, boolean>;
-  showLandmarks: boolean;
 }) {
   const count = (flags: Record<string, boolean>) =>
     Object.values(flags).filter(Boolean).length;
-  return (
-    count(filters.activeCampuses) +
-    count(filters.activeTypes) +
-    Number(!filters.showLandmarks)
-  );
+  return count(filters.activeCampuses) + count(filters.activeTypes);
 }
 
 /** 모바일 검색 패널이 들 세로 범위(설계 4.2). 화상 키보드는 레이아웃 뷰포트가 아니라 보이는 영역을 줄이거나 옮긴다 */

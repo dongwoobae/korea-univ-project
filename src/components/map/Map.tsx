@@ -52,7 +52,10 @@ import SlopeLegend from "./SlopeLegend";
 import FacilityMarkers from "./FacilityMarkers";
 import LandmarkMarkers from "./LandmarkMarkers";
 import SubwayMarkers from "./SubwayMarkers";
-import { SlopeLineIcon } from "./iconography";
+import { LANDMARK_CATEGORY_ICON, SlopeLineIcon } from "./iconography";
+import PopupInsets from "./PopupInsets";
+import FacilityQuickBar from "./FacilityQuickBar";
+import { browseEmptyReason, quickFacilityTypes } from "./firstScreen";
 import {
   BUILDING_LABEL_MIN_ZOOM,
   detailPadding,
@@ -319,15 +322,16 @@ export default function Map() {
   const darkMode = useColorMode() === "dark";
   const fontScale = useFontScale();
   const [showSlope, setShowSlope] = useState(false);
-  const [showLandmarks, setShowLandmarks] = useState(true);
+  const [showLandmarks, setShowLandmarks] = useState(false);
+  const [popupOpen, setPopupOpen] = useState(false);
   const [viewport, setViewport] = useState<MapViewport | null>(null);
   const [frontMapPanel, setFrontMapPanel] = useState<"filter" | "browse">(
     "filter",
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [filterSections, setFilterSections] = useState<FilterSections>({
-    campus: false,
-    facility: false,
+    campus: true,
+    facility: true,
   });
   const menu = useMapMenu(isMobile);
   const { dismiss: dismissMenu, handleBreakpoint } = menu;
@@ -344,6 +348,13 @@ export default function Map() {
     자연계: false,
   });
   const { lang, setLang, t } = useLanguage();
+  // 화면 낭독기가 고른 언어의 발음으로 읽게 한다. 관리자 화면은 한국어라 떠날 때 되돌린다
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    return () => {
+      document.documentElement.lang = "ko";
+    };
+  }, [lang]);
   const buildingLabelsVisible =
     (viewport?.zoom ?? 16) >= BUILDING_LABEL_MIN_ZOOM;
 
@@ -387,6 +398,10 @@ export default function Map() {
   ]);
 
   const mapRef = useRef<L.Map | null>(null);
+  /** 다른 곳으로 옮길 때 쓴다. 정보창을 연 채 옮기면 도착한 뒤 Leaflet이 정보창 자리로 되돌린다 */
+  function mapToMove() {
+    return mapRef.current?.closePopup();
+  }
   const activeLayerRef = useRef<L.Polygon | null>(null);
   const activeBuildingIdRef = useRef<number | null>(null);
   const layerMapRef = useRef<Record<number, L.Polygon>>({});
@@ -686,7 +701,7 @@ export default function Map() {
       layer.setStyle(hoverStyle(featureMapRef.current[id], tileMode, darkMode));
       activeLayerRef.current = layer;
       activeBuildingIdRef.current = id;
-      mapRef.current?.fitBounds(layer.getBounds(), {
+      mapToMove()?.fitBounds(layer.getBounds(), {
         maxZoom: 18,
         animate: true,
         paddingBottomRight: currentDetailPadding(),
@@ -736,7 +751,7 @@ export default function Map() {
           lng: coords.longitude,
           accuracy: coords.accuracy,
         });
-        mapRef.current?.flyTo(location, 18, {
+        mapToMove()?.flyTo(location, 18, {
           animate: true,
         });
       },
@@ -777,7 +792,7 @@ export default function Map() {
     const latlngs = feature.geometry.coordinates[0].map(
       ([lng, lat]) => [lat, lng] as [number, number],
     );
-    mapRef.current?.fitBounds(L.latLngBounds(latlngs), {
+    mapToMove()?.fitBounds(L.latLngBounds(latlngs), {
       maxZoom: 18,
       animate: true,
       paddingBottomRight: currentDetailPadding(),
@@ -787,7 +802,8 @@ export default function Map() {
 
   function handleSearchLandmark(landmark: Landmark, label: string) {
     setSearchQuery(label);
-    mapRef.current?.flyTo([landmark.lat, landmark.lng], 18, { animate: true });
+    setShowLandmarks(true);
+    mapToMove()?.flyTo([landmark.lat, landmark.lng], 18, { animate: true });
     menu.closeAndRestoreFocus();
   }
 
@@ -796,31 +812,66 @@ export default function Map() {
   }
 
   function handleBrowseSelect(item: MapBrowseItem) {
-    mapRef.current?.flyTo([item.lat, item.lng], 18, { animate: true });
+    mapToMove()?.flyTo([item.lat, item.lng], 18, { animate: true });
     menu.closeAndRestoreFocus();
   }
 
+  function toggleFacilityType(code: string) {
+    setActiveTypes((previous) => ({ ...previous, [code]: !previous[code] }));
+  }
+
   const { layout, openPanel } = menu;
+  const quickBarReady =
+    statuses.facilities === "ready" && statuses.facilityTypes === "ready";
+  // 모바일은 상세가 지도 버튼과 아래 메뉴를 숨기고, 검색 패널이 같은 자리에 열린다(docs/specs/2026-12-22-ux-improvements-design.md 1.2)
+  const quickBarHidden =
+    layout === "bar" && (Boolean(selectedBuilding) || openPanel === "search");
   const menuCounts = {
-    filter: activeFilterCount({
-      activeCampuses,
-      activeTypes,
-      showLandmarks,
-    }),
+    filter: activeFilterCount({ activeCampuses, activeTypes }),
     favorites: favoritesList.length,
     browse: browseItems.length,
   };
+  const emptySources: ("facilities" | "facilityTypes" | "landmarks")[] = [
+    "facilities",
+    "facilityTypes",
+  ];
+  if (showLandmarks) emptySources.push("landmarks");
+  const failedSource =
+    emptySources.find((source) => statuses[source] === "error") ?? "facilities";
+  const browseEmpty = {
+    loading: { text: t("mapBrowseLoading") },
+    error: {
+      text: t(
+        {
+          facilities: "errFacilities",
+          facilityTypes: "errFacilityTypes",
+          landmarks: "errLandmarks",
+        }[failedSource],
+      ),
+      onRetry: retry[failedSource],
+    },
+    none: { text: t("mapBrowseNone") },
+    outside: { text: t("mapBrowseEmpty") },
+  }[
+    browseEmptyReason({
+      statuses: emptySources.map((source) => statuses[source]),
+      anyActive: showLandmarks || Object.values(activeTypes).some(Boolean),
+    })
+  ];
   const filterPanel = (
     <FilterPanel
       facilityTypes={facilityTypes}
       activeTypes={activeTypes}
-      setActiveTypes={setActiveTypes}
+      onToggleType={toggleFacilityType}
       activeCampuses={activeCampuses}
       setActiveCampuses={setActiveCampuses}
-      showLandmarks={showLandmarks}
-      setShowLandmarks={setShowLandmarks}
       sections={filterSections}
       setSections={setFilterSections}
+      empty={
+        statuses.facilityTypes === "error"
+          ? { text: t("errFacilityTypes"), onRetry: retry.facilityTypes }
+          : { text: t("mapBrowseLoading") }
+      }
     />
   );
   const searchProps = {
@@ -847,7 +898,12 @@ export default function Map() {
       )}
 
       {/* 데이터 소스 오류 배너 (비차단·재시도) */}
-      <MapErrorBanner statuses={statuses} retry={retry} t={t} />
+      <MapErrorBanner
+        statuses={statuses}
+        retry={retry}
+        t={t}
+        panelOpen={openPanel !== null}
+      />
 
       <MapContainer
         center={KU_CENTER}
@@ -876,6 +932,12 @@ export default function Map() {
         <BoundsController />
         <MapViewportObserver onChange={setViewport} />
         <MapPressCloser onPress={dismissMenu} />
+        <PopupInsets
+          layout={layout}
+          detailOpen={Boolean(selectedBuilding)}
+          legendOpen={showSlope}
+          onOpenChange={setPopupOpen}
+        />
         <Pane
           name="buildingLabels"
           style={{ zIndex: 450, pointerEvents: "none" }}
@@ -1027,6 +1089,7 @@ export default function Map() {
           {!selectedBuilding && (
             <MapBrowseList
               items={browseItems}
+              empty={browseEmpty}
               open={openPanel === "browse"}
               onToggle={() => toggleMenuPanel("browse")}
               onClose={menu.closeAndRestoreFocus}
@@ -1037,6 +1100,18 @@ export default function Map() {
             />
           )}
         </>
+      )}
+
+      {quickBarReady && (
+        <FacilityQuickBar
+          types={quickFacilityTypes(facilityTypes, facilities)}
+          activeTypes={activeTypes}
+          onToggle={toggleFacilityType}
+          layout={layout}
+          panelOpen={openPanel !== null}
+          detailOpen={Boolean(selectedBuilding)}
+          hidden={quickBarHidden}
+        />
       )}
 
       {layout !== "expanded" && !(layout === "bar" && selectedBuilding) && (
@@ -1088,6 +1163,7 @@ export default function Map() {
           {openPanel === "browse" && (
             <MapBrowsePanel
               items={browseItems}
+              empty={browseEmpty}
               onSelect={handleBrowseSelect}
               onClose={menu.closeAndRestoreFocus}
             />
@@ -1157,18 +1233,17 @@ export default function Map() {
         className="ku-map-corner"
         data-panel-open={Boolean(selectedBuilding)}
         data-overlay-open={openPanel !== null}
+        data-popup-open={popupOpen}
       >
         <SlopeLegend show={showSlope} />
         <div className="ku-map-actions">
-          {/* 세로 좁은 화면은 열 맨 위 — 아래쪽은 경사도 범례와 높이가 겹친다(docs/specs/2026-10-28-font-scale-design.md 1.2) */}
-          {isMobile && <FontScaleControl />}
-          <div className="ku-map-zoom" aria-label="지도 확대 및 축소">
+          <div className="ku-map-zoom" role="group" aria-label={t("mapZoom")}>
             <button
               className="ku-map-action"
               type="button"
               onClick={() => mapRef.current?.zoomIn()}
-              title="확대"
-              aria-label="확대"
+              title={t("zoomIn")}
+              aria-label={t("zoomIn")}
             >
               <Plus size={19} aria-hidden="true" />
             </button>
@@ -1176,12 +1251,14 @@ export default function Map() {
               className="ku-map-action"
               type="button"
               onClick={() => mapRef.current?.zoomOut()}
-              title="축소"
-              aria-label="축소"
+              title={t("zoomOut")}
+              aria-label={t("zoomOut")}
             >
               <Minus size={19} aria-hidden="true" />
             </button>
           </div>
+          {/* 세로 좁은 화면은 열 위쪽 — 아래쪽은 경사도 범례와 높이가 겹친다(docs/specs/2026-10-28-font-scale-design.md 1.2) */}
+          {isMobile && <FontScaleControl />}
           <button
             className="ku-map-action ku-map-action--labeled"
             type="button"
@@ -1196,7 +1273,7 @@ export default function Map() {
             <span className="ku-map-action-label">{t("myLocationLabel")}</span>
           </button>
           <button
-            className="ku-map-action ku-map-action--labeled"
+            className="ku-map-action ku-map-action--labeled ku-map-action--satellite"
             type="button"
             onClick={() =>
               setTileMode((mode) =>
@@ -1229,6 +1306,17 @@ export default function Map() {
           >
             <SlopeLineIcon size={19} aria-hidden="true" />
             <span className="ku-map-action-label">{t("slopeToggle")}</span>
+          </button>
+          <button
+            className="ku-map-action ku-map-action--labeled"
+            type="button"
+            onClick={() => setShowLandmarks((show) => !show)}
+            aria-pressed={showLandmarks}
+            title={t("landmarkToggle")}
+            aria-label={t("landmarkToggle")}
+          >
+            <LANDMARK_CATEGORY_ICON size={19} aria-hidden="true" />
+            <span className="ku-map-action-label">{t("landmarkToggle")}</span>
           </button>
           {layout === "expanded" && (
             <ThemeToggleButton

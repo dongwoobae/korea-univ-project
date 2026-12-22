@@ -248,6 +248,7 @@
 - `mapMenu.test.ts`: 저장 값(`"false"`만 펼침, 그 밖·없음·저장소 접근 예외는 접힘, 쓰기 예외는 삼킴), `activeFilterCount`(첫 로드 0,
   명소 끄면 1, 캠퍼스·시설·경사도 합 — 2026-10-28 경사도는 셈에서 뺐다, `docs/specs/2026-10-28-mobile-fixes-design.md` 2장), `visibleArea`(키보드 없음 → 줄 위까지, 키보드 → 보이는 아래, 위로 옮겨진 보이는 영역 → 위도
   따라감, `visualViewport` 없음).
+  - 2026-12-22 명소는 지도 버튼이 되어 셈에서 뺐다. 필터의 두 절은 펼친 채 시작하고 시설이 위다(`docs/specs/2026-12-22-ux-improvements-design.md` 2·3장).
 
 ### 7.2 E2E 새 파일 `e2e/map-menu.spec.ts`
 

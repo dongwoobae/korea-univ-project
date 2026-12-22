@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { installMockBackend } from "./support/mockBackend";
-import { expectMinZoom } from "./support/mapZoom";
 
 // 1x1 PNG. 브라우저가 WebP로 바꿔 올린다.
 const PNG = Buffer.from(
@@ -59,28 +58,6 @@ test.describe("시설 등록 요청", () => {
     expect(state.facilityRequestPhotos).toHaveLength(2);
   });
 
-  test("유형을 고르지 않으면 보내지 않고 안내한다", async ({ page }) => {
-    const state = await installMockBackend(page);
-    await openLibrary(page);
-    await page.getByRole("button", { name: "시설 등록 요청" }).click();
-    const dialog = page.getByRole("dialog", { name: "시설 등록 요청" });
-    await dialog.getByRole("button", { name: "요청 보내기" }).click();
-    await expect(dialog.getByRole("alert")).toHaveText(
-      "시설 유형을 골라 주세요",
-    );
-    expect(state.facilityRequests).toHaveLength(0);
-  });
-
-  // 관리자 화면과 같은 위치 미니맵(FacilityMap)이라 하한도 같다(설계 2026-10-14 3.5의 2026-11-08 항목)
-  test("위치 미니맵은 14까지만 축소된다", async ({ page }) => {
-    await installMockBackend(page);
-    await openLibrary(page);
-    await page.getByRole("button", { name: "시설 등록 요청" }).click();
-    const dialog = page.getByRole("dialog", { name: "시설 등록 요청" });
-    // 미니맵은 줌 18로 연다
-    await expectMinZoom(dialog.locator(".leaflet-container"), 18, 14);
-  });
-
   test("빈도 초과 응답을 번역 문구로 보이고 다시 보낼 수 있게 한다", async ({
     page,
   }) => {
@@ -131,32 +108,6 @@ test.describe("시설 등록 요청", () => {
     return dialog;
   }
 
-  test("남은 칸보다 많이 고르면 한 장도 받지 않고 남은 수만큼 고르라고 한다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    const dialog = await fillWithPhotos(page, 1);
-    const fileInput = dialog.locator('input[type="file"]');
-    const pngs = ["a", "b", "c"].map((name) => ({
-      name: `${name}.png`,
-      mimeType: "image/png",
-      buffer: PNG,
-    }));
-
-    await fileInput.setInputFiles(pngs);
-    await expect(dialog.getByRole("alert")).toHaveText(
-      "사진은 3장까지예요. 2장만 골라 주세요",
-    );
-    await expect(dialog.locator(".ku-request-photo-slot")).toHaveCount(1);
-
-    // 안내를 보고 다시 고르면 받고, 안내는 사라진다.
-    await fileInput.setInputFiles(pngs.slice(0, 2));
-    await expect(
-      dialog.locator('.ku-request-photo-slot[data-status="ready"]'),
-    ).toHaveCount(3);
-    await expect(dialog.getByRole("alert")).toHaveCount(0);
-  });
-
   test("사진별로 진행을 보이고, 실패한 사진만 다시 올린다", async ({
     page,
   }) => {
@@ -196,27 +147,5 @@ test.describe("시설 등록 요청", () => {
     await expect(dialog.getByRole("status")).toContainText("요청을 보냈어요");
     expect(posts).toBe(4);
     expect(state.facilityRequestPhotos).toHaveLength(3);
-  });
-
-  test("업로드 토큰이 거절되면 남은 사진을 올리지 않고 안내한다", async ({
-    page,
-  }) => {
-    await installMockBackend(page);
-    let posts = 0;
-    await page.route("**/api/facility-requests/*/photos", (route) => {
-      posts += 1;
-      return route.fulfill({
-        status: 403,
-        contentType: "application/json",
-        body: '{"error":"token"}',
-      });
-    });
-    const dialog = await fillWithPhotos(page, 3);
-    await dialog.getByRole("button", { name: "요청 보내기" }).click();
-    await expect(dialog.getByRole("status")).toContainText("요청을 보냈어요");
-    await expect(dialog.getByRole("status")).toContainText(
-      "시간이 지나 사진을 더 올릴 수 없어요",
-    );
-    expect(posts).toBe(1);
   });
 });

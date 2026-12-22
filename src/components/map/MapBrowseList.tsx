@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { List, X } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { FacilityTypeIcon, LandmarkEmoji } from "./iconography";
@@ -18,8 +19,39 @@ export interface MapBrowseItem {
   lng: number;
 }
 
+/** 빈 까닭과 다시 시도. 다시 시도를 누르면 버튼이 사라지므로 초점을 글로 옮긴다 */
+export function EmptyNotice({
+  text,
+  onRetry,
+}: {
+  text: string;
+  onRetry?: () => void;
+}) {
+  const { t } = useLanguage();
+  const ref = useRef<HTMLDivElement | null>(null);
+  return (
+    <div ref={ref} className="ku-map-browse-empty" role="status" tabIndex={-1}>
+      <p>{text}</p>
+      {onRetry && (
+        <button
+          className="ku-button"
+          type="button"
+          onClick={() => {
+            ref.current?.focus();
+            onRetry();
+          }}
+        >
+          {t("errRetry")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 interface MapBrowsePanelProps {
   items: MapBrowseItem[];
+  /** 목록이 비었을 때의 글. 까닭은 `Map`이 정한다(docs/specs/2026-12-22-ux-improvements-design.md 3장) */
+  empty: { text: string; onRetry?: () => void };
   onSelect: (item: MapBrowseItem) => void;
   onClose: () => void;
 }
@@ -27,6 +59,7 @@ interface MapBrowsePanelProps {
 /** 목록 패널 내용. 펼친 모습(왼쪽 아래 버튼 위)과 메뉴 패널이 같이 쓴다 */
 export function MapBrowsePanel({
   items,
+  empty,
   onSelect,
   onClose,
 }: MapBrowsePanelProps) {
@@ -53,7 +86,7 @@ export function MapBrowsePanel({
       </div>
 
       {items.length === 0 ? (
-        <p className="ku-map-browse-empty">{t("mapBrowseEmpty")}</p>
+        <EmptyNotice {...empty} />
       ) : (
         <ul className="ku-map-browse-list">
           {items.map((item) => (
@@ -83,6 +116,7 @@ export function MapBrowsePanel({
 /** 펼친 모습의 왼쪽 아래 "현재 지도 목록". 접힌 줄·모바일에는 없다(멘토링 설계 6.2·6.3) */
 export default function MapBrowseList({
   items,
+  empty,
   open,
   onToggle,
   onClose,
@@ -120,11 +154,16 @@ export default function MapBrowseList({
       >
         <List size={16} aria-hidden="true" />
         <span>{t("mapBrowse")}</span>
-        <strong>{items.length}</strong>
+        {items.length > 0 && <strong>{items.length}</strong>}
       </button>
 
       {open && (
-        <MapBrowsePanel items={items} onSelect={onSelect} onClose={onClose} />
+        <MapBrowsePanel
+          items={items}
+          empty={empty}
+          onSelect={onSelect}
+          onClose={onClose}
+        />
       )}
     </div>
   );

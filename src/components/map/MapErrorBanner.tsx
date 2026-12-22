@@ -25,6 +25,7 @@ interface MapErrorBannerProps {
   statuses: MapDataStatuses;
   retry: MapDataRetry;
   t: (key: string) => string;
+  panelOpen: boolean;
 }
 
 /**
@@ -35,6 +36,7 @@ export default function MapErrorBanner({
   statuses,
   retry,
   t,
+  panelOpen,
 }: MapErrorBannerProps) {
   const failed = SOURCE_ORDER.filter((source) => statuses[source] === "error");
   if (failed.length === 0) return null;
@@ -43,17 +45,8 @@ export default function MapErrorBanner({
     <div
       role="status"
       aria-live="polite"
-      style={{
-        position: "absolute",
-        top: 12,
-        left: "50%",
-        transform: "translateX(-50%)",
-        zIndex: 1200,
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-        maxWidth: "min(92vw, 420px)",
-      }}
+      className="ku-map-error"
+      data-menu-panel-open={panelOpen}
     >
       {failed.map((source) => (
         <div

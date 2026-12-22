@@ -64,12 +64,10 @@ describe("필터 수", () => {
       의료원: false,
     },
     activeTypes: { ramp: false, elevator: false },
-    showLandmarks: true,
   };
 
-  it("첫 로드는 0이고 명소를 끄면 1이다", () => {
+  it("첫 로드는 0이다", () => {
     expect(activeFilterCount(initial)).toBe(0);
-    expect(activeFilterCount({ ...initial, showLandmarks: false })).toBe(1);
   });
 
   it("캠퍼스·시설을 모두 더한다", () => {
@@ -81,7 +79,6 @@ describe("필터 수", () => {
           의료원: true,
         },
         activeTypes: { ramp: true, elevator: false },
-        showLandmarks: true,
       }),
     ).toBe(3);
   });
