@@ -103,8 +103,8 @@ export default function FeedbackButton() {
         className="ku-map-action ku-map-action--primary ku-map-action--labeled"
         type="button"
         onClick={openDialog}
-        title="피드백 보내기"
-        aria-label="피드백 보내기"
+        title={t("feedbackOpen")}
+        aria-label={t("feedbackOpen")}
       >
         <MessageSquare size={19} aria-hidden="true" />
         <span className="ku-map-action-label">{t("feedback")}</span>
@@ -183,6 +183,7 @@ export default function FeedbackButton() {
                         type="button"
                         key={item.value}
                         data-active={type === item.value}
+                        aria-pressed={type === item.value}
                         onClick={() => setType(item.value)}
                         disabled={status.kind === "submitting"}
                       >

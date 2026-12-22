@@ -40,6 +40,11 @@ export default function FacilityQuickBar({
         className="ku-quick-bar-track"
         role="group"
         aria-label={t("facilitySection")}
+        // Chromium은 반쯤 보이는 버튼에 초점이 가도 줄을 밀지 않는다. 손가락으로 누를 때 밀면 버튼이 손 밑에서 움직인다
+        onFocus={({ target }) => {
+          if (target.matches(":focus-visible"))
+            target.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }}
       >
         {types.map((type) => (
           <FacilityChip

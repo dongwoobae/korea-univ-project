@@ -31,8 +31,9 @@ export function currentInsets() {
 }
 
 /** 정보창 `Popup`에 편다. react-leaflet은 만든 뒤 바뀐 옵션을 반영하지 않는데 Leaflet은 자동 이동 때마다 x·y를 읽으므로, 값
- * 대신 접근자를 준다(docs/specs/2026-12-22-ux-improvements-design.md 1.5) */
-export const POPUP_AUTO_PAN = {
+ * 대신 접근자를 준다(docs/specs/2026-12-22-ux-improvements-design.md 1.5). Esc는 `useMapEscape`가 차례대로 닫는다 */
+export const POPUP_OPTIONS = {
+  closeOnEscapeKey: false,
   autoPanPaddingTopLeft: {
     get x() {
       return currentInsets().left;

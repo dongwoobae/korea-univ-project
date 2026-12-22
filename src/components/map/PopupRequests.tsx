@@ -9,13 +9,15 @@ type Requests = ReturnType<typeof createPopupRequests<L.Marker>>;
 
 export interface PopupTarget {
   key: string;
-  label: string;
   lat: number;
   lng: number;
 }
 
-/** 정보창을 닫을 때 돌아갈 곳. 요청으로 연 정보창에만 있다 */
+/** 정보창을 닫을 때 돌아갈 곳. 요청으로 연 정보창에만 있고, 없으면 연 마커로 돌아간다 */
 let returnFocus: HTMLElement | null = null;
+let opener: L.Marker | null = null;
+/** 키보드로 연 묶음의 첫 시설. 묶음 마커가 사라지면 이 시설이 든 새 마커가 초점을 잇는다 */
+let splitKey: string | null = null;
 /** 고른 순간 초점이 있던 곳. 그사이 사용자가 옮겼으면 뺏지 않는다 */
 let focusWhenPicked: Element | null = null;
 let target: PopupTarget | null = null;
@@ -47,26 +49,52 @@ const requests: Requests = createPopupRequests<L.Marker>({
   isOnMap: (marker) => Boolean(marker.getElement()?.isConnected),
   defer: (run) => requestAnimationFrame(run),
   onOpen(marker) {
-    const popup = marker.getPopup()?.getElement();
-    const content = popup && popupContent(popup);
-    if (!content || !target) return;
-    popup.addEventListener("click", keepFocusOnClose, true);
-    content.tabIndex = -1;
-    content.setAttribute("role", "group");
-    // 제목을 가리켜 언어를 바꾸면 따라간다. 처음 여는 순간에는 제목이 아직 없어 고른 이름을 읽는다
-    content.setAttribute("aria-labelledby", popupTitleId(target.key));
-    content.setAttribute("aria-label", target.label);
     const { activeElement } = document;
     if (activeElement !== focusWhenPicked && activeElement !== document.body)
       return;
     returnFocus = focusWhenPicked as HTMLElement | null;
-    content.focus({ preventScroll: true });
+    focusPopup(marker);
   },
 });
 
-/** 시설·명소 마커가 지도에 놓이면 부른다 */
-export const registerMarker = requests.register;
 export const cancelPopupRequest = requests.cancel;
+
+/** 마커가 지도에 놓이면 부른다 */
+export function markerAdded(itemKeys: readonly string[], marker: L.Marker) {
+  if (itemKeys.length === 1) requests.register(itemKeys[0], marker);
+  if (!splitKey || !itemKeys.includes(splitKey)) return;
+  splitKey = null;
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body)
+      marker.getElement()?.focus({ preventScroll: true });
+  });
+}
+
+/** 마커의 정보창이 열리면 부른다. 지도의 popupopen보다 늦다 */
+export function markerPopupOpened(
+  marker: L.Marker,
+  popup: L.Popup,
+  itemKey: string,
+  name: string,
+) {
+  opener = marker;
+  const element = popup.getElement();
+  const content = element && popupContent(element);
+  if (!content) return;
+  content.setAttribute("role", "group");
+  // 제목을 가리켜 언어를 바꾸면 따라간다. 처음 여는 순간에는 제목이 아직 없어 마커 이름을 읽는다
+  content.setAttribute("aria-labelledby", popupTitleId(itemKey));
+  content.setAttribute("aria-label", name);
+}
+
+export function focusPopup(marker: L.Marker) {
+  const element = marker.getPopup()?.getElement();
+  if (element) popupContent(element)?.focus({ preventScroll: true });
+}
+
+export function focusWhenSplit(itemKey: string) {
+  splitKey = itemKey;
+}
 
 /** 초점을 되돌린 뒤, 지도를 옮기기 전에 부른다. 이미 그 자리면 이동이 그 자리에서 끝난다 */
 export function requestPopup(next: PopupTarget) {
@@ -83,6 +111,7 @@ function justPicked() {
 }
 
 function handlePointerDown() {
+  splitKey = null;
   if (!justPicked()) cancelPopupRequest();
 }
 
@@ -102,12 +131,28 @@ function handleMoveEnd({ target: map }: L.LeafletEvent) {
   requests.arrive();
 }
 
+function handlePopupOpen({ popup }: L.PopupEvent) {
+  cancelPopupRequest();
+  opener = null;
+  const element = popup.getElement();
+  const content = element && popupContent(element);
+  if (!content) return;
+  element.addEventListener("click", keepFocusOnClose, true);
+  content.tabIndex = -1;
+}
+
 function handlePopupClose({ popup, target: map }: L.PopupEvent) {
-  const back = returnFocus;
+  // 화면 밖 마커에 초점을 주면 Leaflet이 지도를 그리로 옮긴다
+  const marker =
+    opener && map.getBounds().contains(opener.getLatLng())
+      ? opener.getElement()
+      : null;
+  const back = returnFocus ?? marker;
   returnFocus = null;
-  if (!back || !popup.getElement()?.contains(document.activeElement)) return;
+  opener = null;
+  if (!popup.getElement()?.contains(document.activeElement)) return;
   const next =
-    back.isConnected && back !== document.body ? back : map.getContainer();
+    back?.isConnected && back !== document.body ? back : map.getContainer();
   next.focus({ preventScroll: true });
 }
 
@@ -119,7 +164,7 @@ export default function PopupRequests() {
     const handlers = {
       movestart: handleMoveStart,
       dragstart: cancelPopupRequest,
-      popupopen: cancelPopupRequest,
+      popupopen: handlePopupOpen,
       moveend: handleMoveEnd,
       popupclose: handlePopupClose,
     };

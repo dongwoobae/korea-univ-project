@@ -18,7 +18,8 @@ import {
   stairsLineStyle,
 } from "@/lib/stairs";
 import type { SlopeSegment } from "@/types/domain";
-import { POPUP_AUTO_PAN } from "./PopupInsets";
+import { useLanguage } from "@/lib/LanguageContext";
+import { POPUP_OPTIONS } from "./PopupInsets";
 
 // /api/slopes는 id·name·kind·note·segments만 select한다. Row 전체를 받는 것처럼 쓰면
 // 런타임에 없는 필드를 있는 것으로 보증하게 된다.
@@ -38,6 +39,7 @@ export default function SlopeLayer({
   /** 어두운 거리 지도면 외곽선이 흰색이다 */
   darkMap: boolean;
 }) {
+  const { t } = useLanguage();
   const { bands } = useSlopeBands();
   const casing = slopeCasingStyle(LINE_WEIGHT, darkMap);
   const stairsCasing = stairsCasingStyle(LINE_WEIGHT, darkMap);
@@ -109,10 +111,10 @@ export default function SlopeLayer({
           className={STAIRS_HIT_CLASS}
           pathOptions={stairsHitStyle()}
         >
-          <Popup {...POPUP_AUTO_PAN}>
+          <Popup {...POPUP_OPTIONS}>
             <div style={{ fontSize: scaledFontSize(13), lineHeight: 1.6 }}>
               <strong style={{ display: "block", marginBottom: 2 }}>
-                계단
+                {t("stairs")}
               </strong>
               <div>{route.name}</div>
               {route.note?.trim() && (
@@ -139,14 +141,15 @@ export default function SlopeLayer({
             opacity: LINE_OPACITY,
           }}
         >
-          <Popup {...POPUP_AUTO_PAN}>
+          <Popup {...POPUP_OPTIONS}>
             <div style={{ fontSize: scaledFontSize(13), lineHeight: 1.6 }}>
               <div style={{ fontWeight: 600, marginBottom: 2 }}>
                 {route.name}
               </div>
               <div>
-                경사 <strong>{formatPercent(degToPercent(point.slope))}</strong>{" "}
-                ({formatDeg(point.slope)})
+                {t("slopeValue")}{" "}
+                <strong>{formatPercent(degToPercent(point.slope))}</strong> (
+                {formatDeg(point.slope)})
               </div>
               <div
                 style={{
@@ -154,7 +157,7 @@ export default function SlopeLayer({
                   fontSize: scaledFontSize(11),
                 }}
               >
-                구간 거리 {point.distance}m
+                {t("slopeDistance").replace("{n}", String(point.distance))}
               </div>
             </div>
           </Popup>

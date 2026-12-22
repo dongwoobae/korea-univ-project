@@ -11,6 +11,7 @@ import {
   formatSlopeInput,
   percentToDeg,
 } from "@/lib/slopeScale";
+import { translations } from "@/lib/translations";
 
 // interface가 아니라 type이다 — Supabase의 Json 형에 그대로 넣으려면 암묵적 인덱스 시그니처가 필요하다
 export type SlopeBand = {
@@ -215,13 +216,17 @@ function degText(percent: number): string {
 export function slopeBandRangeLabel(
   bands: readonly SlopeBand[],
   index: number,
+  words: Pick<
+    (typeof translations)["ko" | "en" | "zh"],
+    "slopeAtMost" | "slopeOver"
+  > = translations.ko,
 ): string {
+  const fill = (text: string, percent: number) =>
+    text.replace("{p}", percentText(percent)).replace("{d}", degText(percent));
   const upper = bands[index].upperPercent;
   const lower = index === 0 ? null : bands[index - 1].upperPercent;
-  if (lower === null && upper !== null)
-    return `${percentText(upper)}% 이하 (${degText(upper)}°)`;
-  if (lower !== null && upper === null)
-    return `${percentText(lower)}% 초과 (${degText(lower)}°~)`;
+  if (lower === null && upper !== null) return fill(words.slopeAtMost, upper);
+  if (lower !== null && upper === null) return fill(words.slopeOver, lower);
   if (lower !== null && upper !== null)
     return `${percentText(lower)}–${percentText(upper)}% (${degText(lower)}–${degText(upper)}°)`;
   return "";

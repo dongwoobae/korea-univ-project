@@ -12,6 +12,7 @@ import {
 import { slopeBandRangeLabel, type SlopeBand } from "@/lib/slopeBands";
 import { formatSlopeInput, percentToDeg } from "@/lib/slopeScale";
 import { STAIRS_LINE_COLOR } from "@/lib/stairs";
+import { translations, type LangCode } from "@/lib/translations";
 import "./slope-bands-legend.css";
 
 type TooltipSource = "hover" | "pin" | "focus";
@@ -20,6 +21,8 @@ type LegendCell = number | "stairs";
 
 interface SlopeBandsLegendProps {
   bands: readonly SlopeBand[];
+  /** 관리자 화면은 언어 설정과 상관없이 한국어다 */
+  lang?: LangCode;
   /** 모달처럼 위가 스크롤 상자에 잘리는 곳에서는 아래 */
   tooltipPlacement?: "above" | "below";
   /** 모달이 툴팁이 열린 동안 자기 Esc 닫기를 끈다(설계 6.1) */
@@ -31,6 +34,7 @@ interface SlopeBandsLegendProps {
 /** 공개 지도와 범례 편집 모달의 미리보기가 같이 쓴다. 저장소를 직접 읽지 않고 구간을 props로 받는다 */
 export default function SlopeBandsLegend({
   bands,
+  lang = "ko",
   tooltipPlacement = "above",
   onTooltipOpenChange,
   showStairs = false,
@@ -41,6 +45,7 @@ export default function SlopeBandsLegend({
   } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const tooltipId = useId();
+  const words = translations[lang];
   const openCell: LegendCell | null =
     tooltip === null
       ? null
@@ -130,7 +135,7 @@ export default function SlopeBandsLegend({
       ref={rootRef}
       className="ku-slope-bands"
       role="group"
-      aria-label="경사도 범례"
+      aria-label={words.slopeLegend}
       data-tooltip={tooltipPlacement}
     >
       <div className="ku-slope-bands-scale">
@@ -144,7 +149,7 @@ export default function SlopeBandsLegend({
               type="button"
               className="ku-slope-bands-cell"
               style={{ "--band-color": band.color } as CSSProperties}
-              aria-label={`${band.name}, ${slopeBandRangeLabel(bands, index)}`}
+              aria-label={`${band.name}, ${slopeBandRangeLabel(bands, index, words)}`}
               {...cellProps(index)}
             />
           ))}
@@ -157,7 +162,7 @@ export default function SlopeBandsLegend({
         <button
           type="button"
           className="ku-slope-bands-stairs"
-          aria-label="계단"
+          aria-label={words.stairs}
           {...cellProps("stairs")}
         >
           {/* 길이 0 대시로 그리면 Chromium이 선 끝에 걸린 점을 빼먹어 견본은 원으로 그린다 */}
@@ -184,8 +189,8 @@ export default function SlopeBandsLegend({
         >
           {openCell === "stairs" ? (
             <>
-              <strong>계단</strong>
-              <span>휠체어로 지나갈 수 없어요</span>
+              <strong>{words.stairs}</strong>
+              <span>{words.stairsNote}</span>
             </>
           ) : (
             <>

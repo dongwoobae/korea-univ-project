@@ -2,7 +2,7 @@
 
 import { scaledFontSize } from "@/lib/fontScale";
 import { memo } from "react";
-import { Marker, Popup, useMap } from "react-leaflet";
+import { Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import type { MapFacility } from "@/types/domain";
 import { useLanguage } from "@/lib/LanguageContext";
@@ -14,8 +14,10 @@ import {
 } from "@/lib/facilityStyleCatalog";
 import { useFacilityTypes } from "@/lib/facilityTypesStore";
 import { FACILITY_CLUSTER_ICON_SVG, sizedIconSvg } from "@/lib/mapIcons";
-import { POPUP_AUTO_PAN } from "./PopupInsets";
-import { popupTitleId, registerMarker } from "./PopupRequests";
+import MapMarker from "./MapMarker";
+import { facilityMarkerName } from "./markerName";
+import { POPUP_OPTIONS } from "./PopupInsets";
+import { popupTitleId } from "./PopupRequests";
 
 // divIcon은 키별로 캐시해 참조를 유지 — 렌더마다 새 인스턴스를 만들면
 // react-leaflet이 매번 setIcon으로 마커 DOM을 교체한다.
@@ -35,7 +37,7 @@ const facilityMarkerIcon = (style: FacilityStyle, id: string) =>
   cachedIcon(`facility|${style.icon}|${style.color}|${id}`, () =>
     L.divIcon({
       className: "",
-      html: `<div data-testid="facility-marker-${id}" style="width:34px;height:34px;background:${style.color};border:2px solid var(--ku-marker-ring);border-radius:50% 50% 50% 4px;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 7px rgba(28,25,23,0.28);transform:rotate(-45deg);"><span aria-hidden="true" style="display:flex;transform:rotate(45deg)">${facilityIconSvg(style.icon, 17)}</span></div>`,
+      html: `<div class="ku-marker-shape" data-testid="facility-marker-${id}" style="width:34px;height:34px;background:${style.color};border:2px solid var(--ku-marker-ring);border-radius:50% 50% 50% 4px;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 7px rgba(28,25,23,0.28);transform:rotate(-45deg);"><span aria-hidden="true" style="display:flex;transform:rotate(45deg)">${facilityIconSvg(style.icon, 17)}</span></div>`,
       iconAnchor: [17, 30],
       popupAnchor: [0, -30],
     }),
@@ -45,7 +47,7 @@ const facilityClusterIcon = (count: number) =>
   cachedIcon(`cluster|${count}`, () =>
     L.divIcon({
       className: "",
-      html: `<div class="ku-marker-cluster" data-testid="facility-marker-cluster"><span aria-hidden="true" style="display:flex">${sizedIconSvg(FACILITY_CLUSTER_ICON_SVG, 16)}</span><strong>${count}</strong></div>`,
+      html: `<div class="ku-marker-shape ku-marker-cluster" data-testid="facility-marker-cluster"><span aria-hidden="true" style="display:flex">${sizedIconSvg(FACILITY_CLUSTER_ICON_SVG, 16)}</span><strong>${count}</strong></div>`,
       iconSize: [42, 42],
       iconAnchor: [21, 21],
     }),
@@ -70,7 +72,7 @@ const FacilityPopup = memo(function FacilityPopup({
   lang: "ko" | "en" | "zh";
 }) {
   return (
-    <Popup {...POPUP_AUTO_PAN}>
+    <Popup {...POPUP_OPTIONS}>
       <div
         id={popupTitleId(`facility-${f.id}`)}
         style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}
@@ -150,22 +152,20 @@ function FacilityMarkers({
             group.map((facility) => [facility.lat!, facility.lng!]),
           );
           return (
-            <Marker
+            <MapMarker
               key={`facility-cluster-${group.map((item) => item.id).join("-")}`}
               position={bounds.getCenter()}
               icon={facilityClusterIcon(group.length)}
-              title={`${group.length} ${localized("시설", "facilities", "个设施", lang)}`}
-              alt={`${group.length} ${localized("시설", "facilities", "个设施", lang)}`}
+              name={`${group.length} ${localized("시설", "facilities", "个设施", lang)}`}
+              itemKeys={group.map(({ id }) => `facility-${id}`)}
               zIndexOffset={520}
-              eventHandlers={{
-                click() {
-                  map.fitBounds(bounds, {
-                    padding: [48, 48],
-                    maxZoom: 18,
-                    animate: true,
-                  });
-                },
-              }}
+              onPress={() =>
+                map.fitBounds(bounds, {
+                  padding: [48, 48],
+                  maxZoom: 18,
+                  animate: true,
+                })
+              }
             />
           );
         }
@@ -179,7 +179,7 @@ function FacilityMarkers({
             lang,
           ) ?? "";
         return (
-          <Marker
+          <MapMarker
             key={f.id}
             // lat/lng는 /api/facilities에서 not-null 필터를 거쳐 항상 존재
             position={[f.lat!, f.lng!]}
@@ -187,15 +187,26 @@ function FacilityMarkers({
               facilityStyleOf(types, f.facility_types?.code),
               f.id,
             )}
-            title={name}
-            alt={name}
+            name={facilityMarkerName({
+              name,
+              building: localized(
+                f.buildings?.name,
+                f.buildings?.name_en,
+                undefined,
+                lang,
+              ),
+              floor: localized(
+                f.floor_info,
+                f.floor_info_en,
+                f.floor_info_zh,
+                lang,
+              ),
+            })}
+            itemKeys={[`facility-${f.id}`]}
             zIndexOffset={500}
-            eventHandlers={{
-              add: ({ target }) => registerMarker(`facility-${f.id}`, target),
-            }}
           >
             <FacilityPopup facility={f} lang={lang} />
-          </Marker>
+          </MapMarker>
         );
       })}
     </>
