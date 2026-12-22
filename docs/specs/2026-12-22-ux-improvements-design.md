@@ -359,7 +359,7 @@ Playwright는 데스크톱 Chrome 하나로 돈다. 실제 iPhone Safari에서 �
 구현하는 PR에서, 바뀐 옛 규칙 자리에 날짜와 이 문서의 장을 적는다.
 
 - `2026-10-25-mentoring-feedback-design.md` 6.3 — 모바일 확대·축소 숨김 (PR 1)
-- `2026-10-27-map-menu-design.md` 시험 절의 `activeFilterCount` "명소 끄면 1"과 절 접힘 (PR 1), 5.4 — Esc (PR 3)
+- `2026-10-27-map-menu-design.md` 시험 절의 `activeFilterCount` "명소 끄면 1"과 절 접힘 (PR 1), 고른 뒤 초점 (PR 2), 5.4 — Esc (PR 3)
 - `2026-10-28-mobile-fixes-design.md` 1.1 · 1.2 · 2 — 확대 숨김 높이, 가로 버튼 줄 자리, 명소 체크와 버튼 차례 (PR 1)
 - `2026-10-29-map-buttons-feedback-design.md` 1.2 — 버튼 높이와 간격, 글자 크기 버튼 자리 "모바일은 열 맨 위" (PR 1)
 - `2026-10-28-font-scale-design.md` 1.2 — 확대 숨김 높이 (PR 1)
