@@ -4,7 +4,7 @@ import { scaledFontSize } from "@/lib/fontScale";
 import { memo } from "react";
 import L from "leaflet";
 import MapMarker from "./MapMarker";
-import { SUBWAY_STATIONS } from "./subwayStations";
+import { SUBWAY_STATIONS, stationName } from "./subwayStations";
 import type { LangCode } from "@/lib/translations";
 import { SUBWAY_ICON_SVG, sizedIconSvg } from "@/lib/mapIcons";
 
@@ -40,8 +40,7 @@ function SubwayMarkers({ lang, zoom, onSelect }: SubwayMarkersProps) {
   return (
     <>
       {SUBWAY_STATIONS.map((s) => {
-        const displayName =
-          lang === "ko" ? s.name : lang === "en" ? s.name_en : s.name_zh;
+        const displayName = stationName(s.id, lang) ?? s.name;
         return (
           <MapMarker
             key={s.name}
@@ -50,7 +49,7 @@ function SubwayMarkers({ lang, zoom, onSelect }: SubwayMarkersProps) {
             name={displayName}
             zIndexOffset={1000}
             onPress={(byKeyboard) =>
-              onSelect({ id: s.id, name: displayName }, byKeyboard)
+              onSelect({ id: s.id, name: s.name }, byKeyboard)
             }
           />
         );

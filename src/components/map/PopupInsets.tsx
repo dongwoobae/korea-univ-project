@@ -96,13 +96,25 @@ export default function PopupInsets({
     const markMoved = () => {
       movedByUser = true;
     };
+    // 확대·축소가 움직이는 사이에 열면 Leaflet이 움직임을 끝내며 정보창을 비켜 옮긴 것을 지운다
+    let zooming = false;
+    let openedMidZoom = false;
     const handlers: L.LeafletEventHandlerFnMap = {
       dragstart: markMoved,
-      zoomstart: markMoved,
+      zoomstart() {
+        zooming = true;
+        markMoved();
+      },
+      zoomend() {
+        zooming = false;
+        if (openedMidZoom) open?.popup.update();
+        openedMidZoom = false;
+      },
       popupopen({ popup }) {
         const { maxBounds } = map.options;
         open = { popup, maxBounds };
         movedByUser = false;
+        openedMidZoom = zooming;
         // 이동 범위 제한은 움직임이 끝날 때마다 지도를 되돌린다. 덜 확대했거나 창이 넓으면 정보창을 비켜 옮긴 것까지 지워, 열린
         // 동안만 범위를 넓힌다. setMaxBounds는 부르는 즉시 지도를 옮겨 쓰지 않는다
         if (maxBounds)

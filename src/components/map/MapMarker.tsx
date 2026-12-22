@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Marker, useMap, type MarkerProps } from "react-leaflet";
-import type L from "leaflet";
+import L from "leaflet";
 import {
   focusPopup,
   focusWhenSplit,
@@ -26,10 +26,15 @@ export default function MapMarker({
   itemKeys = [],
   onPress,
   icon,
+  position,
   ...props
 }: MapMarkerProps) {
   const map = useMap();
   const markerRef = useRef<L.Marker>(null);
+
+  // 배열은 그릴 때마다 새것이라 react-leaflet이 마커를 옮긴 것으로 보고, Leaflet은 열린 정보창 자리로 지도를 옮긴다
+  const { lat, lng } = L.latLng(position);
+  const fixedPosition = useMemo(() => L.latLng(lat, lng), [lat, lng]);
 
   // react-leaflet은 바뀐 title을 반영하지 않고, Leaflet은 divIcon의 alt를 버린다
   useEffect(() => {
@@ -58,6 +63,7 @@ export default function MapMarker({
     <Marker
       {...props}
       ref={markerRef}
+      position={fixedPosition}
       icon={icon}
       title={name}
       eventHandlers={{

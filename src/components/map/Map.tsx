@@ -55,6 +55,7 @@ import { LANDMARK_CATEGORY_ICON, SlopeLineIcon } from "./iconography";
 import PopupInsets, { currentInsets } from "./PopupInsets";
 import PopupRequests, {
   cancelPopupRequest,
+  focusBack,
   requestPopup,
   type PopupTarget,
 } from "./PopupRequests";
@@ -78,6 +79,7 @@ import MapMenuNav from "./MapMenuNav";
 import MapMenuPanel from "./MapMenuPanel";
 import { activeFilterCount, MENU_PANEL_ID, type MenuPanel } from "./mapMenu";
 import MapMarker from "./MapMarker";
+import { stationName } from "./subwayStations";
 import { useMapEscape } from "./useMapEscape";
 import { useMapMenu } from "./useMapMenu";
 import MapViewportObserver, {
@@ -155,6 +157,31 @@ function MapPressCloser({ onPress }: { onPress: () => void }) {
       container.removeEventListener("keydown", handleKeyDown);
     };
   }, [map, onPress]);
+  return null;
+}
+
+/** Leaflet은 지도 바탕에 이름을 주지 않고 정보창 닫기에는 영어 이름을 준다. 닫은 뒤 초점이 지도 바탕으로도 간다 */
+function MapLabels() {
+  const map = useMap();
+  const { t } = useLanguage();
+  const mapLabel = t("mapLabel");
+  const closeLabel = t("closeLabel");
+  useEffect(() => {
+    const container = map.getContainer();
+    container.setAttribute("role", "region");
+    container.setAttribute("aria-label", mapLabel);
+    const nameClose = () => {
+      for (const button of container.querySelectorAll(
+        ".leaflet-popup-close-button",
+      ))
+        button.setAttribute("aria-label", closeLabel);
+    };
+    nameClose();
+    map.on("popupopen", nameClose);
+    return () => {
+      map.off("popupopen", nameClose);
+    };
+  }, [map, mapLabel, closeLabel]);
   return null;
 }
 
@@ -739,11 +766,13 @@ export default function Map() {
       );
     }
     const layer = layerMapRef.current[id];
+    // 즐겨찾기의 지하철역은 폴리곤이 없다
+    const map = mapToMove();
     if (layer) {
       layer.setStyle(hoverStyle(featureMapRef.current[id], tileMode, darkMode));
       activeLayerRef.current = layer;
       activeBuildingIdRef.current = id;
-      mapToMove()?.fitBounds(layer.getBounds(), {
+      map?.fitBounds(layer.getBounds(), {
         maxZoom: 18,
         animate: true,
         paddingBottomRight: currentDetailPadding(),
@@ -753,16 +782,7 @@ export default function Map() {
   }
 
   function restoreDetailFocus() {
-    const opener = detailOpenerRef.current();
-    // 검색창에 초점을 주면 고른 결과 목록이 다시 펼쳐진다
-    const back =
-      opener instanceof HTMLElement &&
-      !(opener instanceof HTMLInputElement) &&
-      opener !== document.body &&
-      opener.isConnected
-        ? opener
-        : mapRef.current?.getContainer();
-    back?.focus({ preventScroll: true });
+    if (mapRef.current) focusBack(detailOpenerRef.current(), mapRef.current);
   }
 
   function handleClosePanel() {
@@ -1040,6 +1060,7 @@ export default function Map() {
         <MapViewportObserver onChange={setViewport} />
         <MapPressCloser onPress={dismissMenu} />
         <PopupRequests />
+        <MapLabels />
         <PopupInsets
           layout={layout}
           detailOpen={Boolean(selectedBuilding)}
@@ -1464,7 +1485,10 @@ export default function Map() {
         <SidePanel
           key={`${selectedBuilding.id}-${sidePanelInstance}`}
           buildingId={selectedBuilding.id}
-          buildingName={selectedBuilding.name}
+          // 역은 건물 표에 없어 고른 순간의 이름이 언어를 따라가지 않는다
+          buildingName={
+            stationName(selectedBuilding.id, lang) ?? selectedBuilding.name
+          }
           onClose={handleClosePanel}
         />
       )}

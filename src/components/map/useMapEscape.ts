@@ -7,6 +7,8 @@ import { isModalOpen } from "@/lib/useModalFocus";
  * true를 준다(docs/specs/2026-12-22-ux-improvements-design.md 8장) */
 export function useMapEscape(closeTop: () => boolean) {
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    // 누르고 있으면 메뉴부터 상세까지 줄줄이 닫힌다
+    if (event.repeat) return;
     // 언어 목록·범례 툴팁처럼 Esc를 먼저 쓴 곳은 preventDefault로 표시한다. 모달은 보내는 중에 Esc를 흘려보내 따로 본다
     if (event.key !== "Escape" || event.defaultPrevented || isModalOpen())
       return;

@@ -57,7 +57,38 @@ const requests: Requests = createPopupRequests<L.Marker>({
   },
 });
 
-export const cancelPopupRequest = requests.cancel;
+export function cancelPopupRequest() {
+  splitKey = null;
+  requests.cancel();
+}
+
+/** 초점을 주면 Leaflet이 지도를 그리로 옮길 마커인지. Leaflet의 `_panOnFocus`와 같은 자리를 본다. 상자의 왼쪽 위가 그림의 왼쪽
+ * 위다 */
+function wouldPan(element: Element, container: HTMLElement) {
+  if (!element.classList.contains("leaflet-marker-icon")) return false;
+  const { left, top } = element.getBoundingClientRect();
+  const view = container.getBoundingClientRect();
+  // 좌표를 픽셀로 맞추며 1px까지 어긋난다
+  return (
+    left < view.left - 1 ||
+    top < view.top - 1 ||
+    left > view.right + 1 ||
+    top > view.bottom + 1
+  );
+}
+
+/** 지도 위에 연 것을 닫은 뒤 초점을 돌린다. 연 곳이 사라졌거나 화면 밖 마커면 지도 바탕으로 돌린다 */
+export function focusBack(back: Element | null | undefined, map: L.Map) {
+  const container = map.getContainer();
+  // 검색창에 초점을 주면 고른 결과 목록이 다시 펼쳐진다
+  const usable =
+    back instanceof HTMLElement &&
+    !(back instanceof HTMLInputElement) &&
+    back !== document.body &&
+    back.isConnected &&
+    !wouldPan(back, container);
+  (usable ? back : container).focus({ preventScroll: true });
+}
 
 /** 마커가 지도에 놓이면 부른다 */
 export function markerAdded(itemKeys: readonly string[], marker: L.Marker) {
@@ -110,6 +141,11 @@ function justPicked() {
   return performance.now() - pickedAt < DOUBLE_PRESS_MS;
 }
 
+/** 묶음을 연 바로 그 keydown도 여기로 온다. splitKey는 두고, 누르고 있는 Enter는 끼어들기로 보지 않는다 */
+function handleKeyDown(event: KeyboardEvent) {
+  if (!event.repeat) requests.cancel();
+}
+
 function handlePointerDown() {
   splitKey = null;
   if (!justPicked()) cancelPopupRequest();
@@ -142,18 +178,11 @@ function handlePopupOpen({ popup }: L.PopupEvent) {
 }
 
 function handlePopupClose({ popup, target: map }: L.PopupEvent) {
-  // 화면 밖 마커에 초점을 주면 Leaflet이 지도를 그리로 옮긴다
-  const marker =
-    opener && map.getBounds().contains(opener.getLatLng())
-      ? opener.getElement()
-      : null;
-  const back = returnFocus ?? marker;
+  const back = returnFocus ?? opener?.getElement();
   returnFocus = null;
   opener = null;
-  if (!popup.getElement()?.contains(document.activeElement)) return;
-  const next =
-    back?.isConnected && back !== document.body ? back : map.getContainer();
-  next.focus({ preventScroll: true });
+  if (popup.getElement()?.contains(document.activeElement))
+    focusBack(back, map);
 }
 
 /** 지도 안에서 이동의 끝과 사용자의 끼어들기를 듣는다(docs/specs/2026-12-22-ux-improvements-design.md 5.1) */
@@ -171,7 +200,7 @@ export default function PopupRequests() {
     map.on(handlers);
     container.addEventListener("pointerdown", handlePointerDown);
     container.addEventListener("wheel", cancelPopupRequest, { passive: true });
-    container.addEventListener("keydown", cancelPopupRequest);
+    container.addEventListener("keydown", handleKeyDown);
     container.addEventListener("click", swallowSecondPress, true);
     container.addEventListener("dblclick", swallowSecondPress, true);
     return () => {
@@ -179,7 +208,7 @@ export default function PopupRequests() {
       map.off(handlers);
       container.removeEventListener("pointerdown", handlePointerDown);
       container.removeEventListener("wheel", cancelPopupRequest);
-      container.removeEventListener("keydown", cancelPopupRequest);
+      container.removeEventListener("keydown", handleKeyDown);
       container.removeEventListener("click", swallowSecondPress, true);
       container.removeEventListener("dblclick", swallowSecondPress, true);
     };

@@ -33,6 +33,13 @@ test("키보드만으로 시설을 켜고 목록에서 골라 정보창을 닫�
   await installMockBackend(page);
   await openMap(page);
   const { keyboard } = page;
+  // 누를 때는 초점 고리가 뜨지 않는다
+  const map = page.getByRole("region", { name: "캠퍼스 지도" });
+  await map.click({ position: { x: 190, y: 500 } });
+  await expect(map).toBeFocused();
+  expect(
+    await map.evaluate((node) => getComputedStyle(node, "::after").content),
+  ).toBe("none");
   await quick(page, "엘리베이터").press("Enter");
   await quick(page, "경사로").press("Space");
   await keyboard.press("Tab");
@@ -44,6 +51,9 @@ test("키보드만으로 시설을 켜고 목록에서 골라 정보창을 닫�
     .press("Enter");
   const popup = page.locator(".leaflet-popup-content");
   await expect(popup).toBeFocused();
+  await expect(
+    page.locator(".leaflet-popup-close-button"),
+  ).toHaveAccessibleName("닫기");
   await keyboard.press("Escape");
   await expect(popup).toHaveCount(0);
   await expect(menuButton(page, /^목록/)).toBeFocused();
@@ -70,7 +80,7 @@ test("키보드만으로 시설을 켜고 목록에서 골라 정보창을 닫�
   await marker(page, "3 시설").press("Enter");
   await expect(page.getByTestId("facility-marker-cluster")).toHaveCount(0);
   await expect(page.locator(".leaflet-marker-icon:focus")).toHaveAccessibleName(
-    /중앙 엘리베이터|경사로|진입로|시설/,
+    "중앙광장 경사로",
   );
 
   await marker(page, "고려대역").press("Enter");
@@ -132,6 +142,30 @@ test("Esc는 메뉴 패널, 정보창, 건물 상세 차례로 하나씩 닫고,
   await expect(detail).toHaveAttribute("data-visible", "true");
   await page.keyboard.press("Escape");
   await expect(detail).toHaveCount(0);
+});
+
+test("화면 밖으로 나간 역의 상세를 닫아도 지도가 역으로 끌려가지 않는다", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await installMockBackend(page);
+  await openMap(page);
+  const station = marker(page, "안암역");
+  await station.click();
+  const detail = page.locator(".ku-side-panel");
+  await expect(detail).toHaveAttribute("data-visible", "true");
+  const zoomIn = page.getByRole("button", { name: "확대" });
+  await expect(async () => {
+    await zoomIn.click();
+    await expect(zoomIn).toHaveAttribute("aria-disabled", "true", {
+      timeout: 500,
+    });
+  }).toPass();
+  await expect(station).not.toBeInViewport();
+  await detail.getByRole("button", { name: "닫기" }).last().click();
+  await expect(detail).toHaveCount(0);
+  await expect(page.locator(".leaflet-container")).toBeFocused();
+  await expect(station).not.toBeInViewport();
 });
 
 test("언어를 바꾸면 시설·묶음·명소·지하철역 마커의 이름이 바뀐다", async ({
