@@ -137,7 +137,9 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
     ).toBeVisible();
     await expect(page.locator("#map-filter-panel")).toBeVisible();
     await expect(menuButton(page, "필터 (1)")).toBeVisible();
-    await page.getByRole("button", { name: "배리어프리 시설" }).click();
+    await page
+      .getByRole("button", { name: "배리어프리 시설", exact: true })
+      .click();
 
     await page.mouse.move(1000, 420);
     await page.mouse.down();
