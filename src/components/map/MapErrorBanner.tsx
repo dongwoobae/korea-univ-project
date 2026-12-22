@@ -45,7 +45,8 @@ export default function MapErrorBanner({
       aria-live="polite"
       style={{
         position: "absolute",
-        top: 12,
+        // 상단 시설 줄 아래(map-ui.css의 .ku-quick-bar)
+        top: 72,
         left: "50%",
         transform: "translateX(-50%)",
         zIndex: 1200,

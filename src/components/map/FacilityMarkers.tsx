@@ -14,6 +14,7 @@ import {
 } from "@/lib/facilityStyleCatalog";
 import { useFacilityTypes } from "@/lib/facilityTypesStore";
 import { FACILITY_CLUSTER_ICON_SVG, sizedIconSvg } from "@/lib/mapIcons";
+import { POPUP_AUTO_PAN } from "./PopupInsets";
 
 // divIcon은 키별로 캐시해 참조를 유지 — 렌더마다 새 인스턴스를 만들면
 // react-leaflet이 매번 setIcon으로 마커 DOM을 교체한다.
@@ -131,7 +132,7 @@ function FacilityMarkers({
             alt={name}
             zIndexOffset={500}
           >
-            <Popup>
+            <Popup {...POPUP_AUTO_PAN}>
               <div style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}>
                 {localized(
                   f.name ?? f.facility_types?.label,

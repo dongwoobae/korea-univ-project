@@ -427,3 +427,80 @@ test.describe("모바일 지도 버튼(설계 4장)", () => {
       );
     });
 });
+
+test.describe("정보창과 오류 배너(설계 1.4·1.5장)", () => {
+  const CASES = [
+    {
+      name: "375×550 오른쪽 끝의 사진 명소",
+      size: { width: 375, height: 550 },
+      at: { lat: 37.5893, lng: 127.0344 },
+    },
+    {
+      name: "375×550 위쪽 끝의 사진 명소",
+      size: { width: 375, height: 550 },
+      at: { lat: 37.5925, lng: 127.0327 },
+    },
+    {
+      name: "740×360 사진 명소",
+      size: { width: 740, height: 360 },
+      at: { lat: 37.5893, lng: 127.0327 },
+    },
+    {
+      name: "웹 1024×600 펼침 오른쪽 끝의 사진 명소",
+      size: { width: 1024, height: 600 },
+      at: { lat: 37.5893, lng: 127.0378 },
+    },
+  ];
+  for (const { name, size, at } of CASES)
+    test(`${name}: 떠 있는 것과 겹치지 않고 닫기가 눌린다`, async ({
+      page,
+    }) => {
+      const state = await installMockBackend(page);
+      Object.assign(state.landmarks[0], at);
+      await page.setViewportSize(size);
+      await openMap(page);
+      await mapButton(page, "명소").click();
+      await landmark(page)
+        .locator("..")
+        .evaluate((marker: HTMLElement) => marker.click());
+      const popup = page.locator(".leaflet-popup-content-wrapper");
+      await expect(popup).toContainText("다람쥐길");
+      await expect
+        .poll(async () => {
+          const box = await rect(popup);
+          const covered: string[] = [];
+          if (box.top < 0 || box.left < 0 || box.right > size.width)
+            covered.push("화면 밖");
+          for (const selector of [
+            ".ku-quick-bar-track",
+            ".ku-menu-nav--bar",
+            ".ku-language",
+            ".ku-map-actions button:visible",
+            ".ku-filter-panel",
+          ])
+            for (const element of await page.locator(selector).all())
+              if (overlaps(box, await rect(element))) covered.push(selector);
+          return covered;
+        })
+        .toEqual([]);
+      if (size.width > size.height && size.height < 500)
+        await expect(page.locator(".ku-map-actions")).toBeHidden();
+      await page.locator(".leaflet-popup-close-button").click();
+      await expect(page.locator(".leaflet-popup")).toHaveCount(0);
+      await expect(page.locator(".ku-map-actions")).toBeVisible();
+    });
+
+  test("오류 배너는 상단 시설 줄 아래에 뜬다", async ({ page }) => {
+    await installMockBackend(page);
+    await page.route("**/api/slopes", (route) =>
+      route.fulfill({ status: 500, body: "{}" }),
+    );
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openMap(page);
+    const banner = page.getByRole("status").filter({ hasText: "다시 시도" });
+    await expect(banner).toBeVisible();
+    expect((await rect(banner)).top).toBeGreaterThanOrEqual(
+      (await rect(quickBar(page))).bottom,
+    );
+  });
+});

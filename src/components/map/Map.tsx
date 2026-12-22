@@ -53,6 +53,7 @@ import FacilityMarkers from "./FacilityMarkers";
 import LandmarkMarkers from "./LandmarkMarkers";
 import SubwayMarkers from "./SubwayMarkers";
 import { LANDMARK_CATEGORY_ICON, SlopeLineIcon } from "./iconography";
+import PopupInsets from "./PopupInsets";
 import FacilityQuickBar from "./FacilityQuickBar";
 import { browseEmptyReason, quickFacilityTypes } from "./firstScreen";
 import {
@@ -322,6 +323,7 @@ export default function Map() {
   const fontScale = useFontScale();
   const [showSlope, setShowSlope] = useState(false);
   const [showLandmarks, setShowLandmarks] = useState(false);
+  const [popupOpen, setPopupOpen] = useState(false);
   const [viewport, setViewport] = useState<MapViewport | null>(null);
   const [frontMapPanel, setFrontMapPanel] = useState<"filter" | "browse">(
     "filter",
@@ -900,6 +902,11 @@ export default function Map() {
         <BoundsController />
         <MapViewportObserver onChange={setViewport} />
         <MapPressCloser onPress={dismissMenu} />
+        <PopupInsets
+          layout={layout}
+          detailOpen={Boolean(selectedBuilding)}
+          onOpenChange={setPopupOpen}
+        />
         <Pane
           name="buildingLabels"
           style={{ zIndex: 450, pointerEvents: "none" }}
@@ -1194,6 +1201,7 @@ export default function Map() {
         className="ku-map-corner"
         data-panel-open={Boolean(selectedBuilding)}
         data-overlay-open={openPanel !== null}
+        data-popup-open={popupOpen}
       >
         <SlopeLegend show={showSlope} />
         <div className="ku-map-actions">

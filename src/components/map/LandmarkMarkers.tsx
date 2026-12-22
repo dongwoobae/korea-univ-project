@@ -14,6 +14,7 @@ import {
   sizedIconSvg,
 } from "@/lib/mapIcons";
 import { LandmarkEmoji } from "./iconography";
+import { POPUP_AUTO_PAN } from "./PopupInsets";
 
 function escapeHtml(value: string): string {
   return value
@@ -149,7 +150,7 @@ function LandmarkMarkers({
             alt={name ?? landmark.name}
             zIndexOffset={650}
           >
-            <Popup>
+            <Popup {...POPUP_AUTO_PAN}>
               <div style={{ minWidth: 180, maxWidth: 240 }}>
                 <div
                   style={{

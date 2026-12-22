@@ -1289,6 +1289,14 @@
   background: #6e0000;
 }
 
+/* 최대 크기는 여는 순간 PopupInsets가 정한다. 넘치면 내용만 밀리고 닫기는 바깥에 남는다 */
+.ku-map-shell .leaflet-popup-content {
+  max-width: var(--ku-popup-max-width, none);
+  max-height: var(--ku-popup-max-height, none);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
 .ku-map-tooltip {
   position: absolute;
   z-index: 1000;
@@ -1880,6 +1888,10 @@
     .ku-map-action--primary,
     .ku-map-action--satellite {
       display: flex;
+    }
+    /* 버튼 줄까지 비키면 정보창에 남는 높이가 너무 작다 */
+    .ku-map-corner[data-popup-open="true"] > * {
+      display: none;
     }
     .ku-map-zoom {
       grid-auto-flow: column;
