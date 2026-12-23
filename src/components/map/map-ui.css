@@ -6,11 +6,35 @@
   --ku-landmark-bg: #fff;
   --ku-landmark-label: #7a5c16;
   --ku-landmark-label-bg: rgba(255, 255, 255, 0.92);
+  /* 시안의 색과 둥근 모서리. 이 화면의 새 상자만 쓰고 --ku-radius는 그대로 0이다
+     (docs/specs/2026-12-23-ux-mockup-match-design.md 1장) */
+  --ku-accent: #8b0029;
+  --ku-accent-border: #8b0029;
+  --ku-accent-text: #8b0029;
+  --ku-accent-soft: #fcecf1;
+  --ku-tile: #f4f3f1;
+  --ku-switch-off: #c9c9c9;
+  --ku-bubble: #262626;
+  --ku-bubble-text: #fff;
+  --ku-bubble-strong: #f9a3b8;
+  --ku-round-panel: 14px;
+  --ku-round-tile: 9px;
   position: relative;
   width: 100%;
   height: 100dvh;
   overflow: hidden;
   background: var(--ku-bg);
+}
+:root[data-theme="dark"] .ku-map-shell {
+  --ku-accent: #8c0000;
+  --ku-accent-border: #d9655f;
+  --ku-accent-text: #ff8fa1;
+  --ku-accent-soft: #3e2b2e;
+  --ku-tile: #2b2726;
+  --ku-switch-off: #55504c;
+  --ku-bubble: #f2f2f2;
+  --ku-bubble-text: #1c1917;
+  --ku-bubble-strong: #b80f3f;
 }
 
 /* 다크 타일의 땅(#0e0e0e)과 건물(#393939)에서 3:1을 지키는 어두운 회색이다. 위성은 다크 모드여도 흰 테두리를 둔다
@@ -46,7 +70,8 @@
     .ku-quick-bar,
     .ku-menu-nav,
     .ku-menu-panel,
-    .ku-map-browse-panel,
+    .ku-home-panel-body,
+    .ku-filter-sheet,
     .ku-favorites-list,
     .ku-photo-carousel
   )
@@ -183,8 +208,7 @@
   color: var(--ku-text-3);
 }
 
-.ku-icon-button,
-.ku-favorite-button {
+.ku-icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -216,33 +240,6 @@
 .ku-voice-button[data-listening="true"] {
   color: var(--ku-crimson-700);
   animation: ku-mic-pulse 1s ease-in-out infinite;
-}
-
-.ku-favorite-button {
-  position: relative;
-  color: var(--ku-star);
-}
-
-.ku-favorite-button[aria-expanded="true"] {
-  border-color: var(--ku-star);
-  background: var(--ku-star-bg);
-}
-
-.ku-favorite-badge {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  display: grid;
-  place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--ku-radius);
-  color: #fff;
-  background: #8c0000;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
 }
 
 .ku-search-results,
@@ -389,58 +386,232 @@
   text-align: center;
 }
 
-.ku-filter-panel {
+/* 펼친 웹 패널. 높이는 내용만큼이고, 왼쪽 아래 로고(아래 20 + 높이 약 76)에 닿기 전에 시설 목록부터 줄어 안에서 밀린다
+   (docs/specs/2026-12-23-ux-mockup-match-design.md 4장) */
+.ku-home-panel {
   position: absolute;
   z-index: 1050;
-  top: 98px;
-  left: 20px;
-  width: 324px;
-  /* 위 98 + 왼쪽 아래 목록 버튼(110 + 42)과 틈 8. 두 칸을 펼쳐 시작해 낮은 화면에서 그 버튼과 로고를 덮었다
-     (docs/specs/2026-12-22-ux-improvements-design.md 2장) */
-  max-height: calc(100dvh - 258px);
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  width: 270px;
+  max-height: calc(100dvh - 116px);
+  border-radius: var(--ku-round-panel);
+  color: var(--ku-text-1);
+  background: var(--ku-surface);
+  box-shadow: var(--ku-shadow-overlay);
+}
+.ku-home-panel-body {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 8px 16px 16px;
-  border: 1px solid color-mix(in srgb, var(--ku-border) 78%, transparent);
-  border-radius: var(--ku-radius);
-  background: var(--ku-map-control);
-  box-shadow: var(--ku-shadow-floating);
-  backdrop-filter: blur(12px);
+  border-radius: 0 0 var(--ku-round-panel) var(--ku-round-panel);
 }
-.ku-filter-panel[data-front="true"] {
-  z-index: 1060;
+.ku-home-panel-body > * {
+  flex: none;
+}
+.ku-home-panel .ku-search-control {
+  position: relative;
+  z-index: 1;
+  top: auto;
+  left: auto;
+  flex: none;
+  width: auto;
+  padding: 12px 12px 4px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.ku-home-panel .ku-search-row {
+  gap: 7px;
+}
+.ku-home-panel .ku-search-input {
+  height: 35px;
+  padding: 0 10px 0 32px;
+  border-color: var(--ku-border);
+  border-radius: 8px;
+  font-size: calc(12.5px * var(--ku-fs, 1));
+}
+.ku-home-panel .ku-search-field:has(.ku-search-clear) .ku-search-input {
+  padding-right: 34px;
+}
+.ku-home-panel .ku-search-icon {
+  left: 11px;
+}
+.ku-home-panel .ku-search-clear {
+  right: 5px;
+}
+/* 결과는 패널 내용을 밀지 않고 그 위에 뜬다 */
+.ku-home-panel .ku-search-results,
+.ku-home-panel .ku-search-empty {
+  position: absolute;
+  top: 100%;
+  right: 12px;
+  left: 12px;
+  margin-top: 0;
+  box-shadow: var(--ku-shadow-overlay);
+}
+.ku-home-panel .ku-search-note,
+.ku-home-panel .ku-search-count {
+  margin-top: 4px;
+  padding: 0 4px;
+  border: 0;
+}
+.ku-home-collapse {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 35px;
+  flex: none;
+  border: 1px solid var(--ku-border);
+  border-radius: 8px;
+  color: var(--ku-text-2);
+  background: var(--ku-surface);
+  cursor: pointer;
 }
 
+/* 필터의 캠퍼스·시설 칸. 웹 크기가 기본이고 모바일 창(.ku-filter-sheet)이 키운다 */
 .ku-filter-section {
-  border-bottom: 1px solid var(--ku-divider);
-  padding: 8px 0 14px;
+  padding: 8px 12px 10px;
+}
+.ku-filter-section + .ku-filter-section {
+  border-top: 1px solid var(--ku-divider);
 }
 .ku-filter-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
-  min-height: 44px;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.ku-filter-heading h3 {
+  font-size: calc(12.5px * var(--ku-fs, 1));
+  font-weight: 700;
+  line-height: 1.4;
+}
+.ku-filter-all {
+  position: relative;
+  flex: none;
   border: 0;
-  color: var(--ku-text-1);
+  color: var(--ku-accent-text);
   background: transparent;
   cursor: pointer;
-  font-size: calc(14px * var(--ku-fs, 1));
+  font-size: calc(11px * var(--ku-fs, 1));
   font-weight: 700;
+  line-height: 1.4;
 }
-.ku-filter-count {
-  color: var(--ku-crimson-600);
-}
-.ku-filter-chevron {
-  color: var(--ku-text-3);
-  display: flex;
-  align-items: center;
-}
-.ku-chip-group {
+.ku-campus-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px;
 }
+.ku-campus-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--ku-border-input);
+  border-radius: 999px;
+  color: var(--ku-text-2);
+  background: var(--ku-surface);
+  cursor: pointer;
+  font-size: calc(10.5px * var(--ku-fs, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ku-campus-chip[aria-pressed="true"] {
+  border-color: var(--ku-accent-border);
+  color: var(--ku-text-1);
+  background: var(--ku-accent-soft);
+}
+.ku-campus-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--campus-color);
+}
+.ku-facility-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ku-facility-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  gap: 4px;
+  padding: 6px 2px;
+  border: 1px solid transparent;
+  border-radius: var(--ku-round-tile);
+  color: var(--ku-text-1);
+  background: var(--ku-tile);
+  cursor: pointer;
+  font-size: calc(11.5px * var(--ku-fs, 1));
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ku-facility-tile span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ku-facility-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  max-width: 100%;
+  min-height: 33px;
+  gap: 6px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--ku-text-1);
+  background: var(--ku-surface);
+  box-shadow: var(--ku-shadow-floating);
+  cursor: pointer;
+  font-size: calc(12.5px * var(--ku-fs, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ku-facility-pill svg,
+.ku-results-icon svg {
+  flex: none;
+}
+.ku-facility-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-theme="dark"] .ku-facility-pill {
+  border-color: var(--ku-border);
+}
+.ku-map-shell :is(.ku-facility-tile, .ku-facility-pill)[aria-pressed="true"] {
+  border-color: var(--ku-accent-border);
+  color: #fff;
+  background: var(--ku-accent);
+  font-weight: 700;
+}
+/* 보이는 크기는 시안대로 두고 누를 수 있는 자리만 44px로 넓힌다 */
+.ku-facility-pill::after,
+.ku-filter-sheet :is(.ku-campus-chip, .ku-filter-all)::after,
+.ku-filter-tip button::after,
+.ku-segmented button::after,
+.ku-switch::before {
+  position: absolute;
+  inset: -7px -3px;
+  content: "";
+}
+
+/* 피드백 유형 */
 .ku-chip {
   display: inline-flex;
   align-items: center;
@@ -455,35 +626,404 @@
   font-size: calc(13px * var(--ku-fs, 1));
   white-space: nowrap;
 }
-/* 상단 줄과 필터의 시설 칩은 어디에 있든 44px이다(docs/specs/2026-12-22-ux-improvements-design.md 1.2) */
-.ku-chip--facility {
-  max-width: 100%;
-  min-height: 44px;
-}
-.ku-chip-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .ku-chip[data-active="true"] {
-  border-color: var(--chip-color, var(--ku-primary));
+  border-color: var(--ku-primary);
   color: #fff;
-  background: var(--chip-color, var(--ku-primary));
+  background: var(--ku-primary);
   font-weight: 700;
 }
-.ku-chip[data-active="true"] .ku-chip-dot {
-  background: #fff;
+
+/* 펼친 웹 패널의 켠 시설 목록 */
+/* 넘치면 목록만 밀린다. 필터까지 한 상자로 밀면 스크롤 막대가 생길 때마다 좁아져 캠퍼스 버튼이 다음 줄로 넘어간다. 바깥
+   (.ku-home-panel-body)은 목록이 최소 높이까지 줄어도 모자랄 때만 밀린다 */
+.ku-home-panel-body > .ku-results {
+  flex: 0 1 auto;
+  min-height: 40px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
-.ku-chip-dot {
+.ku-home-panel-body > .ku-results:has(ul) {
+  min-height: 92px;
+}
+.ku-results section {
+  padding: 8px 12px;
+  border-top: 1px solid var(--ku-divider);
+}
+.ku-results-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+}
+.ku-results-heading h3 {
+  font-size: calc(12.5px * var(--ku-fs, 1));
+  font-weight: 700;
+}
+.ku-results-heading h3 span {
+  color: var(--ku-accent-text);
+}
+.ku-results-heading button {
+  flex: none;
+  min-height: 24px;
+  border: 0;
+  color: var(--ku-text-2);
+  background: transparent;
+  cursor: pointer;
+  font-size: calc(10.5px * var(--ku-fs, 1));
+}
+.ku-results ul {
+  list-style: none;
+}
+.ku-results li {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  border-radius: 8px;
+}
+.ku-results li:hover {
+  background: var(--ku-tile);
+}
+.ku-results li[data-selected="true"] {
+  background: var(--ku-accent-soft);
+}
+.ku-results-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 42px;
+  gap: 9px;
+  padding: 3px 0 3px 8px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ku-text-1);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.ku-results-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--ku-accent);
+}
+.ku-results-copy {
+  display: grid;
+  min-width: 0;
+}
+.ku-results-copy strong {
+  overflow-wrap: anywhere;
+  font-size: calc(12.5px * var(--ku-fs, 1));
+  font-weight: 700;
+  line-height: 1.3;
+}
+.ku-results-copy span {
+  color: var(--ku-text-2);
+  font-size: calc(11px * var(--ku-fs, 1));
+  line-height: 1.3;
+}
+.ku-results-star {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 42px;
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ku-text-2);
+  background: transparent;
+  cursor: pointer;
+}
+.ku-results-star[aria-pressed="true"] {
+  color: var(--ku-star);
+}
+
+/* 모바일 필터 창과 첫 방문 말풍선(docs/specs/2026-12-23-ux-mockup-match-design.md 3장). 어두운 막은 언어
+   버튼까지 덮는다 */
+.ku-sheet-backdrop {
+  position: absolute;
+  z-index: 1160;
+  inset: 0 0 var(--ku-menu-bar-height);
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+.ku-sheet-backdrop[data-visible="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* 창이 아래 메뉴를 덮지 않고 그 뒤에서 올라오고 내려가게 메뉴 위에서 자른다. clip은 화면 밖의 버튼에 초점을 줘도 밀리지 않는다 */
+.ku-sheet-clip {
+  position: absolute;
+  z-index: 1170;
+  inset: 0 0 var(--ku-menu-bar-height);
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+.ku-filter-sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: calc(100dvh - var(--ku-menu-bar-height) - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px 16px 0 0;
+  color: var(--ku-text-1);
+  background: var(--ku-surface);
+  transform: translateY(100%);
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.ku-filter-sheet[data-visible="true"] {
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.ku-sheet-handle {
+  display: block;
+  width: 100%;
+  padding: 10px 0 8px;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  /* 세로 드래그를 우리가 직접 처리하므로 브라우저 스크롤에 넘기지 않는다 */
+  touch-action: none;
+}
+.ku-sheet-handle::before {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto;
+  border-radius: 2px;
+  background: var(--ku-border-input);
+  content: "";
+}
+.ku-sheet-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 18px;
+}
+.ku-sheet-heading h2 {
+  font-size: calc(17px * var(--ku-fs, 1));
+  font-weight: 700;
+}
+.ku-sheet-heading button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  border: 0;
+  color: var(--ku-text-2);
+  background: transparent;
+  cursor: pointer;
+}
+.ku-filter-sheet .ku-filter-section {
+  padding: 6px 18px 16px;
+}
+.ku-filter-sheet .ku-filter-section + .ku-filter-section {
+  padding-top: 14px;
+}
+.ku-filter-sheet .ku-filter-heading {
+  margin-bottom: 8px;
+}
+.ku-filter-sheet .ku-filter-heading h3 {
+  font-size: calc(14px * var(--ku-fs, 1));
+}
+.ku-filter-sheet .ku-filter-all {
+  font-size: calc(12.5px * var(--ku-fs, 1));
+}
+.ku-filter-sheet .ku-filter-all::after {
+  inset: -14px -8px -8px;
+}
+.ku-filter-sheet .ku-campus-chips {
+  gap: 6px;
+}
+.ku-filter-sheet .ku-campus-chip {
+  min-height: 33px;
+  gap: 6px;
+  padding: 0 12px;
+  font-size: calc(12.5px * var(--ku-fs, 1));
+}
+.ku-filter-sheet .ku-campus-dot {
   width: 9px;
   height: 9px;
-  border-radius: 50%;
-  background: var(--chip-color);
 }
-.ku-filter-hint {
-  padding: 10px 0 0;
+.ku-filter-sheet .ku-facility-tiles {
+  gap: 8px;
+}
+.ku-filter-sheet .ku-facility-tile {
+  min-height: 66px;
+  gap: 6px;
+  border-radius: 12px;
+  font-size: calc(12.5px * var(--ku-fs, 1));
+}
+.ku-sheet-rows {
+  padding: 8px 18px 10px;
+  border-top: 1px solid var(--ku-divider);
+}
+.ku-sheet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 45px;
+}
+.ku-sheet-row strong {
+  display: block;
+  font-size: calc(14px * var(--ku-fs, 1));
+  font-weight: 700;
+  line-height: 1.3;
+}
+.ku-sheet-row > div > span {
   color: var(--ku-text-2);
+  font-size: calc(11.5px * var(--ku-fs, 1));
+  line-height: 1.3;
+}
+.ku-switch {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  flex: none;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ku-switch-off);
+  cursor: pointer;
+}
+.ku-switch::before {
+  inset: -8px 0;
+}
+.ku-switch::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  content: "";
+  transition: transform 0.15s;
+}
+.ku-switch[aria-checked="true"] {
+  background: var(--ku-accent);
+}
+.ku-switch[aria-checked="true"]::after {
+  transform: translateX(18px);
+}
+:root[data-theme="dark"] .ku-switch[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1px var(--ku-accent-border);
+}
+.ku-segmented {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--ku-tile);
+}
+.ku-segmented button {
+  position: relative;
+  min-width: 54px;
+  min-height: 27px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--ku-text-2);
+  background: transparent;
+  cursor: pointer;
   font-size: calc(12px * var(--ku-fs, 1));
-  line-height: 1.5;
+}
+.ku-segmented button::after {
+  inset: -9px 0;
+}
+.ku-segmented button[aria-pressed="true"] {
+  color: var(--ku-text-1);
+  background: var(--ku-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  font-weight: 700;
+}
+:root[data-theme="dark"] .ku-segmented button[aria-pressed="true"] {
+  background: #4a4643;
+}
+.ku-filter-tip {
+  /* 꼬리가 다섯 칸 메뉴의 둘째 칸(필터) 가운데를 가리킨다 */
+  --tip-left: max(12px, calc(30vw - 100px));
+  position: absolute;
+  z-index: 1101;
+  bottom: calc(var(--ku-menu-bar-height) + 8px);
+  left: var(--tip-left);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: calc(250px * var(--ku-fs, 1));
+  max-width: calc(100vw - 78px);
+  gap: 8px;
+  padding: 12px 14px 11px;
+  border-radius: 12px;
+  color: var(--ku-bubble-text);
+  background: var(--ku-bubble);
+  box-shadow: var(--ku-shadow-overlay);
+}
+.ku-filter-tip::after {
+  position: absolute;
+  top: 100%;
+  left: calc(30vw - var(--tip-left) - 9px);
+  border: 9px solid transparent;
+  border-top-color: var(--ku-bubble);
+  border-bottom: 0;
+  content: "";
+}
+/* 건물 안내는 가리킬 버튼이 없다 */
+.ku-filter-tip[data-step="building"]::after {
+  display: none;
+}
+.ku-filter-tip p {
+  align-self: stretch;
+  font-size: calc(13px * var(--ku-fs, 1));
+  font-weight: 500;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.ku-filter-tip strong {
+  color: var(--ku-bubble-strong);
+  font-weight: 700;
+}
+.ku-filter-tip button {
+  position: relative;
+  min-width: 47px;
+  min-height: 27px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--ku-accent);
+  cursor: pointer;
+  font-size: calc(12.5px * var(--ku-fs, 1));
+  font-weight: 700;
+}
+.ku-filter-tip button::after {
+  inset: -9px;
+}
+
+/* 마커에 마우스를 올리면 뜨는 이름표. 반경은 globals.css가 !important로 --ku-radius에 묶는다 */
+.leaflet-container .leaflet-tooltip.ku-marker-label {
+  --ku-radius: 7px;
+  padding: 7px 11px;
+  border: 0;
+  color: var(--ku-bubble-text);
+  background: var(--ku-bubble);
+  box-shadow: var(--ku-shadow-floating);
+  font-size: calc(12px * var(--ku-fs, 1));
+}
+.leaflet-container .leaflet-tooltip.ku-marker-label::before {
+  border-top-color: var(--ku-bubble);
 }
 
 .ku-slope-legend {
@@ -542,7 +1082,7 @@
 .ku-quick-bar {
   position: absolute;
   z-index: 1000;
-  top: 16px;
+  top: 8px;
   right: 208px;
   left: 92px;
   container-type: inline-size;
@@ -553,7 +1093,7 @@
   left: 424px;
 }
 .ku-quick-bar[data-layout="expanded"] {
-  left: 352px;
+  left: 296px;
 }
 .ku-quick-bar[data-detail-open="true"] {
   right: 548px;
@@ -568,8 +1108,8 @@
   gap: 8px;
   overflow: auto hidden;
   overscroll-behavior-x: contain;
-  /* 끝 24px은 흐려지는 자리라 마지막 버튼 뒤를 그만큼 비운다 */
-  padding: 4px 24px 4px 4px;
+  /* 끝 24px은 흐려지는 자리라 마지막 버튼 뒤를 그만큼 비운다. 위아래는 누를 자리를 넓힌 6px 몫이다 */
+  padding: 6px 24px 6px 4px;
   scroll-padding-inline: 4px 28px;
   scrollbar-width: none;
   pointer-events: auto;
@@ -581,10 +1121,6 @@
   .ku-quick-bar-track {
     scrollbar-width: thin;
   }
-}
-.ku-quick-bar .ku-chip {
-  flex: 0 0 auto;
-  box-shadow: var(--ku-shadow-raised);
 }
 /* 상세와 왼쪽 메뉴 사이에 버튼 하나도 놓기 어려우면 뺀다. 그때는 왼쪽 필터로 켠다 */
 @container (max-width: 239px) {
@@ -769,58 +1305,11 @@
   font-size: 13px;
 }
 
-.ku-map-browse {
-  position: absolute;
-  z-index: 1050;
-  /* 세로 스택 출처 박스(약 96px)와 겹치지 않도록 그 위에 배치 */
-  bottom: 110px;
-  left: 20px;
-}
-.ku-map-browse[data-front="true"] {
-  z-index: 1060;
-}
-.ku-map-browse-trigger {
-  display: flex;
-  align-items: center;
-  min-height: 42px;
-  gap: 7px;
-  padding: 0 12px;
-  border: 1px solid var(--ku-border-input);
-  border-radius: var(--ku-radius);
-  color: var(--ku-text-1);
-  background: var(--ku-map-control);
-  box-shadow: var(--ku-shadow-raised);
-  cursor: pointer;
-  font-size: calc(13px * var(--ku-fs, 1));
-  font-weight: 700;
-}
-.ku-map-browse-trigger strong {
-  display: grid;
-  place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--ku-radius);
-  color: #fff;
-  background: #8c0000;
-  font-size: calc(11px * var(--ku-fs, 1));
-}
 .ku-map-browse-panel {
-  position: absolute;
-  bottom: 50px;
-  left: 0;
-  width: min(400px, calc(100vw - 40px));
-  /* 넘치면 목록만 줄고 머리말과 "모두 보기"는 남는다 */
   display: flex;
   flex-direction: column;
-  /* 아래 160(목록 버튼 위) + 위 80(상단 시설 줄) */
-  max-height: min(460px, calc(100dvh - 240px));
-  overflow: hidden;
-  border: 1px solid var(--ku-border);
-  border-radius: var(--ku-radius);
   color: var(--ku-text-1);
   background: var(--ku-surface);
-  box-shadow: var(--ku-shadow-overlay);
 }
 .ku-map-browse-heading {
   display: flex;
@@ -1031,7 +1520,7 @@
   max-height: calc(100dvh - 40px);
 }
 .ku-menu-panel-title {
-  padding: 14px 16px 0;
+  padding: 14px 12px 0;
   font-size: calc(15px * var(--ku-fs, 1));
   line-height: 1.4;
 }
@@ -1043,9 +1532,6 @@
   background: transparent;
   box-shadow: none;
   backdrop-filter: none;
-}
-.ku-menu-panel .ku-filter-sections {
-  padding: 8px 16px 16px;
 }
 .ku-menu-panel .ku-favorites-list,
 .ku-menu-panel .ku-map-browse-panel {
@@ -1060,9 +1546,6 @@
   overflow: visible;
 }
 /* 접힌 줄·아래 줄의 패널 안 조작은 44px 이상(멘토링 설계 6.4). 펼친 모습은 지금 크기 그대로다 */
-.ku-menu-panel .ku-chip {
-  min-height: 44px;
-}
 .ku-menu-panel .ku-map-browse-heading button {
   width: 44px;
   height: 44px;
@@ -1694,6 +2177,13 @@
 
 /* src/lib/viewport.ts의 COMPACT_MEDIA_QUERY와 같은 조건 */
 @media (max-width: 767px), (orientation: landscape) and (max-height: 500px) {
+  .ku-map-shell {
+    /* 상단 언어 버튼이 오른쪽에서 차지하는 폭(16 + 58). 한국어 휴대폰에서는 버튼이 없다 */
+    --ku-language-space: 74px;
+  }
+  .ku-map-shell[data-language-button="false"] {
+    --ku-language-space: 0px;
+  }
   .ku-menu-nav--bar {
     position: absolute;
     z-index: 1100;
@@ -1712,7 +2202,26 @@
     height: 100%;
     font-size: 12px;
   }
-  /* 아래에서 올라오는 패널. 위쪽 76px은 언어 버튼(16 + 48 + 12) 몫이다 */
+  /* 필터 탭만 강조색으로 채운다. 바탕은 위 7px을 비우고 화면 아래까지 이어진다 */
+  .ku-menu-nav--bar .ku-menu-button[aria-controls="map-filter-panel"] {
+    z-index: 0;
+    padding-top: 16px;
+    color: #fff;
+    background: transparent;
+    font-weight: 700;
+  }
+  .ku-menu-nav--bar .ku-menu-button[aria-controls="map-filter-panel"]::before {
+    position: absolute;
+    z-index: -1;
+    inset: 7px 4px 0;
+    border: 1px solid var(--ku-accent-border);
+    border-bottom: 0;
+    border-radius: 11px 11px 0 0;
+    background: var(--ku-accent);
+    box-shadow: 0 2px 8px rgba(28, 25, 23, 0.2);
+    content: "";
+  }
+  /* 아래에서 올라오는 패널. 위쪽 76px은 상단 시설 줄과 언어 버튼 몫이다 */
   .ku-menu-panel[data-layout="bar"] {
     right: 16px;
     bottom: calc(var(--ku-menu-bar-height) + 8px);
@@ -1720,10 +2229,10 @@
     max-height: calc(100dvh - var(--ku-menu-bar-height) - 84px);
   }
   /* 위쪽 검색 패널. 보이는 영역(--ku-visible-*, MapMenuPanel이 맞춘다) 안에 들고 결과 목록만 줄어든다.
-     오른쪽은 언어 버튼 48 + 사이 8 */
+     오른쪽은 언어 버튼 + 사이 8 */
   .ku-menu-panel[data-layout="bar"][data-panel="search"] {
     top: calc(var(--ku-visible-top, 0px) + 16px);
-    right: 72px;
+    right: calc(var(--ku-language-space) + 8px);
     bottom: auto;
     display: flex;
     flex-direction: column;
@@ -1780,11 +2289,9 @@
     .ku-search-note:has(~ .ku-search-count:not(:empty)) {
     border-radius: 0;
   }
-  /* 모바일에서 보이는 것은 트리거뿐이다. 껍데기를 트리거로 옮겨 옆에 붙는
-     검색 닫기 버튼과 테두리·배경·크기를 똑같이 맞춘다. 컨테이너에 두면 테두리
-     2px만큼 커지고 배경도 반투명이라 혼자 눌린 것처럼 보인다. */
+  /* 모바일에서 보이는 것은 트리거뿐이라 껍데기를 트리거로 옮긴다. 크기와 높이는 상단 시설 줄과 맞춘다 */
   .ku-language {
-    top: 16px;
+    top: 15px;
     right: 16px;
     padding: 0;
     border: 0;
@@ -1795,19 +2302,29 @@
     display: none;
   }
   .ku-language-trigger {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 48px;
-    height: 48px;
-    border: 1px solid var(--ku-border-input);
-    border-radius: var(--ku-radius);
+    width: 58px;
+    height: 33px;
+    gap: 5px;
+    border: 1px solid transparent;
+    border-radius: 999px;
     color: var(--ku-text-1);
     background: var(--ku-surface);
     box-shadow: var(--ku-shadow-floating);
     cursor: pointer;
-    font-size: 14px;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  :root[data-theme="dark"] .ku-language-trigger {
+    border-color: var(--ku-border);
+  }
+  .ku-language-trigger::after {
+    position: absolute;
+    inset: -7px -3px;
+    content: "";
   }
   .ku-language[data-open="true"] .ku-language-trigger {
     color: var(--ku-crimson-600);
@@ -1821,7 +2338,7 @@
     min-width: 128px;
     padding: 4px;
     border: 1px solid var(--ku-border);
-    border-radius: var(--ku-radius);
+    border-radius: var(--ku-round-tile);
     background: var(--ku-map-control);
     box-shadow: var(--ku-shadow-overlay);
   }
@@ -1846,14 +2363,27 @@
   .ku-language[data-panel-open="true"] {
     right: 16px;
   }
-  /* 버튼(44px)을 언어 버튼(위 16, 높이 48)과 세로 가운데에 맞춘다. 오른쪽은 언어 버튼 48 + 사이 8 */
+  /* 오른쪽 끝은 언어 버튼 앞에서, 언어 버튼이 없으면 화면 끝에서 흐려진다 */
   .ku-quick-bar[data-layout="bar"] {
-    top: 14px;
-    right: 72px;
+    top: 9px;
+    right: calc(var(--ku-language-space) + 2px);
     left: 12px;
   }
   .ku-quick-bar-track {
     display: flex;
+    gap: 6px;
+  }
+  /* 네 번째 버튼 끝이 걸쳐 보여야 옆으로 밀 수 있음을 안다 */
+  .ku-facility-pill {
+    gap: 5px;
+    padding: 0 11px;
+    font-size: calc(12px * var(--ku-fs, 1));
+  }
+  /* 언어 버튼이 없으면 자리가 넓어 네 개가 딱 맞게 들어간다 */
+  .ku-map-shell[data-language-button="false"] .ku-facility-pill {
+    gap: 6px;
+    padding: 0 14px;
+    font-size: calc(12.5px * var(--ku-fs, 1));
   }
   /* scrollbar-width를 모르는 iOS(18.2 전) */
   .ku-quick-bar-track::-webkit-scrollbar {
@@ -1885,11 +2415,11 @@
   .ku-map-corner[data-overlay-open="true"] > * {
     display: none;
   }
-  /* 바닥은 출처 표기(줄 위 8 + 높이 24) 위 8px, 오른쪽은 이름 붙은 버튼 열(16px + 56px)과 10px 띄운다 */
+  /* 바닥은 출처 표기(줄 위 8 + 높이 24) 위 8px, 오른쪽은 이름 붙은 버튼 열(16px + 42px)과 10px 띄운다 */
   .ku-slope-legend {
     position: absolute;
     z-index: 1000;
-    right: 82px;
+    right: 68px;
     bottom: calc(var(--ku-menu-bar-height) + 40px);
     left: 16px;
   }
@@ -1901,25 +2431,46 @@
     width: auto;
     min-width: 0;
   }
+  /* 보이는 크기는 시안의 42px이고 누를 자리는 44px이다 */
   .ku-map-action {
-    width: 56px;
-    height: 44px;
-    border-radius: var(--ku-radius);
+    position: relative;
+    width: 42px;
+    height: 42px;
   }
-  /* 아이콘만으로는 뜻을 몰라 이름을 웹처럼 아래에 둔다. 폭을 하나로 정해야 범례가 열 왼쪽 한 자리에 맞는다.
-     56px는 넓은 글꼴(Verdana·DejaVu 굵게 10px)의 "Feedback" 53px가 들어가는 폭이다
-     (docs/specs/2026-10-29-map-buttons-feedback-design.md 1장) */
+  .ku-map-action::after {
+    position: absolute;
+    inset: -2px;
+    content: "";
+  }
   .ku-map-action--labeled {
     min-width: 0;
     padding: 0;
   }
+  .ku-map-action svg {
+    width: 16px;
+    height: 16px;
+  }
+  .ku-map-action .ku-font-scale-glyph {
+    font-size: 11px;
+    line-height: 14px;
+  }
   .ku-map-action-label {
-    font-size: 10px;
+    font-size: 9px;
+    letter-spacing: -0.02em;
   }
   /* 한 손가락으로 축소할 다른 길이 없어 모바일에서는 숨기지 않는다. 위의 낮은 웹 규칙이 넓은 가로 휴대폰에도 걸려 다시 켠다
      (docs/specs/2026-12-22-ux-improvements-design.md 4장) */
   .ku-map-zoom {
     display: grid;
+    margin-bottom: 9px;
+    border-radius: 9px;
+  }
+  .ku-map-zoom .ku-map-action {
+    height: 44px;
+    border: 0;
+  }
+  .ku-map-zoom .ku-map-action + .ku-map-action {
+    border-top: 1px solid var(--ku-border);
   }
   /* 지도를 가리지 않도록 한 줄로 눕히고 최소 크기로 줄인다 — 표기 의무만 지키는
      각주 취급. 배경은 남긴다. 타일 위에서 글자가 읽히지 않는다.
@@ -1997,33 +2548,19 @@
   .ku-feedback-modal {
     padding: 20px;
   }
-  /* 낮은 세로 화면. 열이 언어 버튼에 닿기 전에 덜 급한 것부터 뺀다 */
-  @media (max-height: 539px) {
-    .ku-map-action--primary {
-      display: none;
-    }
-  }
-  @media (max-height: 489px) {
-    .ku-map-action--satellite {
-      display: none;
-    }
-  }
   /* src/lib/viewport.ts의 COMPACT_LANDSCAPE_MEDIA_QUERY와 같은 조건(docs/specs/2026-10-28-mobile-fixes-design.md 1.2) */
   @media (orientation: landscape) and (max-height: 500px) {
-    .ku-map-action--primary,
-    .ku-map-action--satellite {
-      display: flex;
-    }
     /* 버튼 줄까지 비키면 정보창에 남는 높이가 너무 작다 */
     .ku-map-corner[data-popup-open="true"] > * {
       display: none;
     }
     .ku-map-zoom {
       grid-auto-flow: column;
+      margin-bottom: 0;
     }
     .ku-map-zoom .ku-map-action + .ku-map-action {
-      border-top: 1px solid var(--ku-border-input);
-      border-left: 0;
+      border-top: 0;
+      border-left: 1px solid var(--ku-border);
     }
     /* 확대·축소까지 한 줄이면 출처 표기 위까지 뻗는다. 줄 전체를 표기(줄 위 8 + 높이 24) 위 8px로 올린다 */
     .ku-map-corner,

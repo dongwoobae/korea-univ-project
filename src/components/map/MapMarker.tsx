@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
-import { Marker, useMap, type MarkerProps } from "react-leaflet";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Marker, Tooltip, useMap, type MarkerProps } from "react-leaflet";
 import L from "leaflet";
 import {
   focusPopup,
@@ -12,12 +12,28 @@ import {
 
 interface MapMarkerProps extends Omit<
   MarkerProps,
-  "title" | "alt" | "eventHandlers"
+  "title" | "alt" | "eventHandlers" | "children"
 > {
   name: string;
   /** 이 마커가 나타내는 시설·명소. 묶음은 여럿이다 */
   itemKeys?: readonly string[];
   onPress?: (byKeyboard: boolean) => void;
+  onHover?: (hovered: boolean) => void;
+  onOpen?: () => void;
+  /** 마우스를 올리면 뜨는 이름표. 없으면 이름이다 */
+  label?: ReactNode;
+  /** 마커 그림 위 끝에서 기준점까지 */
+  labelOffset?: number;
+  children?: ReactNode;
+}
+
+/** 이름표가 정보창을 덮거나, 마우스로 정보창을 닫아 초점만 돌아온 마커에 남지 않게 한다 */
+function closeStrayTooltip({ target }: { target: L.Marker }) {
+  if (
+    target.isPopupOpen() ||
+    !target.getElement()?.matches(":hover, :focus-visible")
+  )
+    target.closeTooltip();
 }
 
 /** 공개 지도의 마커. 이름과 키보드 누름을 맡는다(docs/specs/2026-12-22-ux-improvements-design.md 7·8장) */
@@ -25,25 +41,29 @@ export default function MapMarker({
   name,
   itemKeys = [],
   onPress,
+  onHover,
+  onOpen,
+  label,
+  labelOffset = 22,
+  children,
   icon,
   position,
   ...props
 }: MapMarkerProps) {
   const map = useMap();
   const markerRef = useRef<L.Marker>(null);
+  // 손가락으로 누르면 Leaflet이 이름표를 띄운 채 남긴다
+  const [canHover] = useState(
+    () => window.matchMedia("(hover: hover) and (pointer: fine)").matches,
+  );
 
   // 배열은 그릴 때마다 새것이라 react-leaflet이 마커를 옮긴 것으로 보고, Leaflet은 열린 정보창 자리로 지도를 옮긴다
   const { lat, lng } = L.latLng(position);
   const fixedPosition = useMemo(() => L.latLng(lat, lng), [lat, lng]);
 
-  // react-leaflet은 바뀐 title을 반영하지 않고, Leaflet은 divIcon의 alt를 버린다
+  // Leaflet은 divIcon의 alt를 버린다. title은 브라우저 툴팁이 이름표와 겹쳐 쓰지 않는다
   useEffect(() => {
-    const marker = markerRef.current;
-    const element = marker?.getElement();
-    if (!marker || !element) return;
-    marker.options.title = name;
-    element.title = name;
-    element.setAttribute("aria-label", name);
+    markerRef.current?.getElement()?.setAttribute("aria-label", name);
   }, [name, icon]);
 
   function pressByKeyboard({ originalEvent, target }: L.LeafletKeyboardEvent) {
@@ -65,15 +85,32 @@ export default function MapMarker({
       ref={markerRef}
       position={fixedPosition}
       icon={icon}
-      title={name}
       eventHandlers={{
         add: ({ target }) => markerAdded(itemKeys, target),
-        popupopen: ({ target, popup }) =>
-          markerPopupOpened(target, popup, itemKeys[0], name),
+        popupopen: ({ target, popup }) => {
+          (target as L.Marker).closeTooltip();
+          markerPopupOpened(target, popup, itemKeys[0], name);
+          onOpen?.();
+        },
+        tooltipopen: closeStrayTooltip,
+        mouseover: () => onHover?.(true),
+        mouseout: () => onHover?.(false),
         click: (event) =>
           onPress?.(Boolean((event as { byKeyboard?: boolean }).byKeyboard)),
         keydown: pressByKeyboard,
       }}
-    />
+    >
+      {children}
+      {canHover && (
+        <Tooltip
+          className="ku-marker-label"
+          direction="top"
+          offset={[0, -labelOffset]}
+          opacity={1}
+        >
+          {label ?? <strong>{name}</strong>}
+        </Tooltip>
+      )}
+    </Marker>
   );
 }

@@ -4052,7 +4052,7 @@ label.ku-inbox-photo[data-selected="true"] .ku-inbox-photo-check {
   border-radius: var(--ku-radius);
   background: var(--ku-bg);
 }
-/* 공개 지도 마커(FacilityMarkers.tsx의 facilityMarkerIcon)와 켜진 필터 칩(map-ui.css의 .ku-chip[data-active])을 본뜬다 */
+/* 공개 지도 마커(FacilityMarkers.tsx의 facilityMarkerIcon)를 본뜬다 */
 .ku-types-form-preview-marker {
   display: inline-flex;
   box-sizing: border-box;

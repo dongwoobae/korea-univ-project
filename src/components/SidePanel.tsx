@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useLanguage } from "@/lib/LanguageContext";
 import type {
@@ -14,6 +14,11 @@ import PhotoCarousel from "@/components/sidepanel/PhotoCarousel";
 import FacilityList from "@/components/sidepanel/FacilityList";
 import FacilityRequestModal from "@/components/sidepanel/FacilityRequestModal";
 import { getPolygonRingCenter } from "@/lib/polygonCenter";
+import {
+  BUILDING_FAVORITES_KEY,
+  hasSavedFavorites,
+} from "@/lib/facilityFavorites";
+import { useSheetDrag } from "@/lib/useSheetDrag";
 import { isCompactLandscape, isCompactViewport } from "@/lib/viewport";
 import type { Feature, Polygon } from "geojson";
 
@@ -24,18 +29,16 @@ export type SidePanelPhoto = Pick<
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
-const FAVORITES_KEY = "ku_favorites";
-
 function loadFavorites(): Favorite[] {
   try {
-    return JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
+    return JSON.parse(localStorage.getItem(BUILDING_FAVORITES_KEY) ?? "[]");
   } catch {
     return [];
   }
 }
 
 function saveFavorites(list: Favorite[]) {
-  localStorage.setItem(FAVORITES_KEY, JSON.stringify(list));
+  localStorage.setItem(BUILDING_FAVORITES_KEY, JSON.stringify(list));
 }
 
 const TTS_LANG_MAP = { ko: "ko-KR", en: "en-US", zh: "zh-CN" };
@@ -74,13 +77,6 @@ export default function SidePanel({
   );
   const [visible, setVisible] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  // 세로 좁은 화면 아래로 스와이프 닫기: 드래그 중 손가락을 따라 내려가는 오프셋(px)
-  const [dragOffset, setDragOffset] = useState(0);
-  const dragStartY = useRef<number | null>(null);
-  const draggedRef = useRef(false);
-  // 임계값 판정은 리렌더 타이밍에 의존하지 않도록 ref로 최신 오프셋을 읽는다
-  const offsetRef = useRef(0);
-
   // 모바일 감지
   useEffect(() => {
     const check = () => {
@@ -179,7 +175,7 @@ export default function SidePanel({
 
   function toggleFavorite() {
     const favs = loadFavorites();
-    const isFirstTime = localStorage.getItem(FAVORITES_KEY) === null;
+    const isFirstTime = !hasSavedFavorites();
     const next = isFavorite
       ? favs.filter((f) => f.id !== buildingId)
       : [...favs, { id: buildingId, name: buildingName }];
@@ -273,35 +269,7 @@ export default function SidePanel({
 
   // 가로 좁은 화면의 상세는 옆 패널이라 세로로 끌어 닫지 않는다(docs/specs/2026-10-28-mobile-fixes-design.md 1.2)
   const dragToClose = isMobile && !isLandscape;
-  // 손잡이 스와이프: 아래로 임계값 이상 끌면 닫고, 그 이하면 제자리로 복귀
-  const CLOSE_THRESHOLD = 80;
-  function handleHandleTouchStart(event: React.TouchEvent) {
-    if (!dragToClose) return;
-    dragStartY.current = event.touches[0].clientY;
-    draggedRef.current = false;
-  }
-  function handleHandleTouchMove(event: React.TouchEvent) {
-    if (dragStartY.current === null) return;
-    const delta = event.touches[0].clientY - dragStartY.current;
-    if (Math.abs(delta) > 6) draggedRef.current = true;
-    // 아래 방향으로만 따라간다(위로 끌어도 패널이 딸려 올라가지 않게)
-    if (delta > 0) {
-      offsetRef.current = delta;
-      setDragOffset(delta);
-    }
-  }
-  function handleHandleTouchEnd() {
-    const shouldClose = offsetRef.current > CLOSE_THRESHOLD;
-    dragStartY.current = null;
-    offsetRef.current = 0;
-    setDragOffset(0);
-    if (shouldClose) onClose();
-  }
-  // 실제 드래그가 없었던 순수 탭(키보드 활성화 포함)이면 닫기 동작으로 처리
-  function handleHandleClick() {
-    if (draggedRef.current) return;
-    onClose();
-  }
+  const { sheetStyle, handleProps } = useSheetDrag(dragToClose, onClose);
 
   return (
     <>
@@ -325,11 +293,7 @@ export default function SidePanel({
         // 모바일에서 메뉴로 고르면 아래 줄이 사라져 초점을 여기로 옮긴다(docs/specs/2026-10-27-map-menu-design.md 5.4)
         tabIndex={-1}
         onDoubleClickCapture={(event) => event.stopPropagation()}
-        style={
-          dragToClose && dragOffset > 0
-            ? { transform: `translateY(${dragOffset}px)`, transition: "none" }
-            : undefined
-        }
+        style={sheetStyle}
       >
         {/* 세로 좁은 화면 손잡이(가로는 CSS가 숨긴다): 아래로 끌거나 눌러서 닫기 */}
         {isMobile && (
@@ -337,10 +301,7 @@ export default function SidePanel({
             className="ku-side-handle"
             type="button"
             aria-label={t("closeLabel")}
-            onClick={handleHandleClick}
-            onTouchStart={handleHandleTouchStart}
-            onTouchMove={handleHandleTouchMove}
-            onTouchEnd={handleHandleTouchEnd}
+            {...handleProps}
           />
         )}
 

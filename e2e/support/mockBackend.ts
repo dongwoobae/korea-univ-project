@@ -1682,8 +1682,10 @@ export async function installMockBackend(
     geolocationDelayMs?: number;
     /** false면 `rpc/is_admin`이 거짓을 돌려준다 — 로그인은 되지만 관리자 목록에 없는 계정 */
     listedAdmin?: boolean;
-    /** 저장 값이 없으면 웹 지도 메뉴를 펼쳐 둔다. false면 처음 방문(접힘) 그대로 — 이유는 docs/specs/2026-10-27-map-menu-design.md 7.4 */
+    /** 웹 지도 메뉴는 저장 값이 없으면 펼쳐진다. false면 접어 둔다 */
     expandMapMenu?: boolean;
+    /** 모바일 첫 방문 말풍선을 띄운다. 기본은 이미 본 것으로 둔다 */
+    firstVisit?: boolean;
     /** 저장 값이 없으면 `ku_theme`를 이 값으로 둔다(docs/specs/2026-10-28-dark-mode-design.md 5.3) */
     theme?: "dark";
     /** 저장 값이 없으면 `ku_font_scale`를 이 값으로 둔다(docs/specs/2026-10-28-font-scale-design.md 5.3) */
@@ -1706,12 +1708,14 @@ export async function installMockBackend(
       currentLocation,
       geolocationDelayMs,
       expandMapMenu,
+      firstVisit,
       theme,
       fontScale,
     }) => {
       // 시험이 먼저 넣은 값과 새로 고침 뒤의 값은 그대로 둔다
-      if (expandMapMenu && localStorage.getItem("ku_menu_collapsed") === null)
-        localStorage.setItem("ku_menu_collapsed", "false");
+      if (!expandMapMenu && localStorage.getItem("ku_menu_collapsed") === null)
+        localStorage.setItem("ku_menu_collapsed", "true");
+      if (!firstVisit) localStorage.setItem("ku_filter_tip_seen", "true");
       if (theme && localStorage.getItem("ku_theme") === null)
         localStorage.setItem("ku_theme", theme);
       if (fontScale && localStorage.getItem("ku_font_scale") === null)
@@ -1795,6 +1799,7 @@ export async function installMockBackend(
           : options.currentLocation,
       geolocationDelayMs: options.geolocationDelayMs ?? 0,
       expandMapMenu: options.expandMapMenu ?? true,
+      firstVisit: options.firstVisit ?? false,
       theme: options.theme ?? null,
       fontScale: options.fontScale ?? null,
     },

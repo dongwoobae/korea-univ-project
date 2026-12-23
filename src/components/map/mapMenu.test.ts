@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  activeFilterCount,
   menuLayout,
   readMenuCollapsed,
   visibleArea,
@@ -16,15 +15,15 @@ const throwing = () => {
 };
 
 describe("접힘 저장 값", () => {
-  it('"false"만 펼침이고 처음 방문(없음)을 포함한 그 밖은 접힘이다', () => {
-    expect(readMenuCollapsed(() => fakeStorage("false"))).toBe(false);
-    for (const value of ["true", "yes", "", null])
-      expect(readMenuCollapsed(() => fakeStorage(value))).toBe(true);
+  it('"true"만 접힘이고 처음 방문(없음)을 포함한 그 밖은 펼침이다', () => {
+    expect(readMenuCollapsed(() => fakeStorage("true"))).toBe(true);
+    for (const value of ["false", "yes", "", null])
+      expect(readMenuCollapsed(() => fakeStorage(value))).toBe(false);
   });
 
-  it("저장소에 닿지 못하거나 읽다가 던지면 접힘이다", () => {
-    expect(readMenuCollapsed(throwing)).toBe(true);
-    expect(readMenuCollapsed(() => ({ getItem: throwing }))).toBe(true);
+  it("저장소에 닿지 못하거나 읽다가 던지면 펼침이다", () => {
+    expect(readMenuCollapsed(throwing)).toBe(false);
+    expect(readMenuCollapsed(() => ({ getItem: throwing }))).toBe(false);
   });
 
   it("문자열로 저장하고, 저장하다 던져도 삼킨다", () => {
@@ -52,35 +51,6 @@ describe("화면 모드", () => {
   it("웹은 접힘이면 줄, 아니면 펼침이다", () => {
     expect(menuLayout(false, true)).toBe("rail");
     expect(menuLayout(false, false)).toBe("expanded");
-  });
-});
-
-describe("필터 수", () => {
-  const initial = {
-    activeCampuses: {
-      인문사회계: false,
-      자연계: false,
-      녹지캠퍼스: false,
-      의료원: false,
-    },
-    activeTypes: { ramp: false, elevator: false },
-  };
-
-  it("첫 로드는 0이다", () => {
-    expect(activeFilterCount(initial)).toBe(0);
-  });
-
-  it("캠퍼스·시설을 모두 더한다", () => {
-    expect(
-      activeFilterCount({
-        activeCampuses: {
-          ...initial.activeCampuses,
-          자연계: true,
-          의료원: true,
-        },
-        activeTypes: { ramp: true, elevator: false },
-      }),
-    ).toBe(3);
   });
 });
 

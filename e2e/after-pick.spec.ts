@@ -134,7 +134,7 @@ test("화면 밖 시설 수를 알리고 누르면 모두 보이게 맞춘다", 
   await expect(page.getByRole("button", { name: /모두 보기/ })).toHaveCount(0);
 });
 
-test("펼친 웹에서 목록이 길어도 모두 보기가 잘리지 않는다", async ({
+test("낮은 웹 화면에서 켠 시설이 많으면 패널이 로고를 덮지 않고 목록만 밀린다", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 650 });
@@ -142,16 +142,21 @@ test("펼친 웹에서 목록이 길어도 모두 보기가 잘리지 않는다"
   const base = state.facilities.find(({ id }) => id === "f-installed")!;
   for (let index = 0; index < 8; index += 1)
     state.facilities.push({ ...base, id: `f-near-${index}` });
-  state.facilities.push({ ...base, id: "f-far", lat: 37.5965, lng: 127.045 });
   await openMap(page);
   await quick(page, "경사로").click();
-  await page.locator(".ku-map-browse-trigger").click();
-  await expect(page.getByRole("button", { name: /모두 보기/ })).toBeInViewport({
-    ratio: 1,
-  });
+  const rows = page.locator(".ku-results li");
+  await expect(rows).toHaveCount(9);
+  const panel = (await page.locator(".ku-home-panel").boundingBox())!;
+  const logo = (await page.locator(".ku-attribution").boundingBox())!;
+  expect(panel.y + panel.height).toBeLessThanOrEqual(logo.y);
+  const filter = page.locator("#map-filter-panel");
+  const before = await filter.boundingBox();
+  await rows.last().scrollIntoViewIfNeeded();
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  expect(await filter.boundingBox()).toEqual(before);
 });
 
-test("다크 지도의 마커 테두리는 회색이고 위성에서는 흰색이다", async ({
+test("위성에서는 테마를 바꿔도 사진이 그대로이고 마커 테두리가 흰색이다", async ({
   page,
 }) => {
   await installMockBackend(page, { theme: "dark" });
@@ -159,6 +164,14 @@ test("다크 지도의 마커 테두리는 회색이고 위성에서는 흰색�
   await quick(page, "경사로").click();
   const marker = page.locator('[data-testid="facility-marker-f-installed"]');
   await expect(marker).toHaveCSS("border-top-color", "rgb(143, 135, 128)");
-  await page.getByRole("button", { name: "위성 지도로 전환" }).click();
+  await menuButton(page, /^필터/).click();
+  await page.getByRole("button", { name: "위성", exact: true }).click();
   await expect(marker).toHaveCSS("border-top-color", "rgb(255, 255, 255)");
+
+  await expect(page.locator(".leaflet-tile-pane")).toHaveCSS("filter", "none");
+  const photo = page.locator(".leaflet-tile-pane > .leaflet-layer");
+  await photo.evaluate((element) => element.setAttribute("data-kept", ""));
+  await menuButton(page, /^라이트모드/).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
+  await expect(photo).toHaveAttribute("data-kept", "");
 });

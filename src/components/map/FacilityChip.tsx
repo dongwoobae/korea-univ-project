@@ -1,67 +1,32 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
 import { useLanguage } from "@/lib/LanguageContext";
-import { facilityStyleOf } from "@/lib/facilityStyleCatalog";
 import type { FacilityType } from "@/types/domain";
+import { facilityShortLabel } from "./facilityDisplay";
 import { FacilityTypeIcon } from "./iconography";
 
-export function Chip({
-  active,
-  color,
-  onClick,
-  className = "",
-  ariaLabel,
-  children,
-}: {
-  active: boolean;
-  color: string;
-  onClick: () => void;
-  className?: string;
-  ariaLabel?: string;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      className={`ku-chip ${className}`.trim()}
-      type="button"
-      data-active={active}
-      aria-pressed={active}
-      aria-label={ariaLabel}
-      onClick={onClick}
-      style={{ "--chip-color": color } as CSSProperties}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** 시설 종류 켜기. 상단 줄과 필터가 같이 쓴다(docs/specs/2026-12-22-ux-improvements-design.md 1장) */
+/** 시설 종류 켜기. 상단 줄(pill)과 필터(tile)가 같이 쓴다(docs/specs/2026-12-23-ux-mockup-match-design.md 2장) */
 export function FacilityChip({
   type,
+  variant,
   active,
   onToggle,
 }: {
-  type: Pick<
-    FacilityType,
-    "code" | "label" | "label_en" | "label_zh" | "icon" | "color"
-  >;
+  type: Pick<FacilityType, "code" | "label" | "label_en" | "label_zh">;
+  variant: "pill" | "tile";
   active: boolean;
   onToggle: () => void;
 }) {
   const { lang } = useLanguage();
-  const label =
-    (lang === "en" ? type.label_en : lang === "zh" ? type.label_zh : null) ??
-    type.label;
   return (
-    <Chip
-      className="ku-chip--facility"
-      active={active}
-      color={facilityStyleOf([type], type.code).color}
+    <button
+      className={`ku-facility-${variant}`}
+      type="button"
+      aria-pressed={active}
       onClick={onToggle}
     >
-      <FacilityTypeIcon code={type.code} size={15} />
-      <span className="ku-chip-label">{label}</span>
-    </Chip>
+      <FacilityTypeIcon code={type.code} size={variant === "pill" ? 15 : 20} />
+      <span>{facilityShortLabel(type, lang)}</span>
+    </button>
   );
 }

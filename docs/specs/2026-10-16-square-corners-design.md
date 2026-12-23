@@ -10,6 +10,9 @@
 > | 시설 종류 칩 색 | `facilityColor`(`theme.ts`)와 `FALLBACK_PALETTE` | 종류 행의 `color`, 고를 수 있는 색은 `FACILITY_COLOR_CHOICES`       |
 > | 대비 4.5:1 검사 | `src/lib/facilityColors.test.ts`                 | `facilityStyleCatalog.test.ts`(종류 색), `theme.test.ts`(캠퍼스 색) |
 
+> **예외 (2026-12-23)** — 공개 지도에서 시안이 둥글게 그린 상자는 둥글다. 자리와 값은 `2026-12-23-ux-mockup-match-design.md` 1장에 있다.
+> "칩 채움"의 시설·캠퍼스 칩도 그 문서 2장을 따른다.
+
 공개 지도와 관리자 화면의 모달·패널·카드·버튼·입력을 직각으로 바꾼다. 둥근 모서리가 주는 가벼운 인상 대신
 기관 서비스다운 단단한 인상을 주려는 것이다. 직각에 넓고 부드러운 그림자를 붙이면 면이 오려 붙인 것처럼 떠
 보여서, 그림자도 줄이고 면의 경계는 테두리가 맡게 한다.

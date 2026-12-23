@@ -71,12 +71,18 @@ async function expectTouchTarget(target: Locator, label: string) {
 }
 
 test.describe("공개 지도 메뉴 — 웹 접기·펼치기", () => {
-  test("처음 방문은 접혀 있고, 펼치면 새로 고쳐도 펼쳐져 있으며, 다시 접을 수 있다", async ({
+  test("처음 방문은 펼쳐져 있고, 접으면 새로 고쳐도 접혀 있으며, 다시 펼칠 수 있다", async ({
     page,
   }) => {
-    await installMockBackend(page, { expandMapMenu: false });
+    await installMockBackend(page);
     await page.goto("/");
-    await expect(menuNav(page)).toBeVisible();
+    const panel = page.locator(".ku-home-panel");
+    await expect(panel).toBeVisible();
+    await expect(menuNav(page)).toHaveCount(0);
+
+    await page.getByRole("button", { name: "메뉴 접기" }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(menuButton(page, "메뉴 펼치기")).toBeFocused();
     const names = await accessibleNames(menuNav(page).getByRole("button"));
     expect(names.map((name) => name.replace(/ \(\d+\)$/, ""))).toEqual([
       "메뉴 펼치기",
@@ -86,33 +92,14 @@ test.describe("공개 지도 메뉴 — 웹 접기·펼치기", () => {
       "목록",
       "다크모드",
     ]);
-    await expect(page.locator(".ku-search-control")).toHaveCount(0);
-    await expect(page.locator(".ku-filter-panel")).toHaveCount(0);
-    await expect(page.locator(".ku-map-browse-trigger")).toHaveCount(0);
-    expect(
-      await page.evaluate(() => localStorage.getItem("ku_menu_collapsed")),
-    ).toBeNull();
-
-    await menuButton(page, "메뉴 펼치기").click();
-    await expect(page.locator(".ku-filter-panel")).toBeVisible();
-    await expect(page.locator(".ku-map-browse-trigger")).toBeVisible();
-    await expect(menuNav(page)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "메뉴 접기" })).toBeFocused();
-    expect(
-      await page.evaluate(() => localStorage.getItem("ku_menu_collapsed")),
-    ).toBe("false");
 
     await page.reload();
-    await expect(page.locator(".ku-filter-panel")).toBeVisible();
-    await expect(menuNav(page)).toHaveCount(0);
-
-    await page.getByRole("button", { name: "메뉴 접기" }).click();
     await expect(menuNav(page)).toBeVisible();
-    await expect(menuButton(page, "메뉴 펼치기")).toBeFocused();
-    await expect(page.locator(".ku-filter-panel")).toHaveCount(0);
-    expect(
-      await page.evaluate(() => localStorage.getItem("ku_menu_collapsed")),
-    ).toBe("true");
+    await expect(panel).toHaveCount(0);
+
+    await menuButton(page, "메뉴 펼치기").click();
+    await expect(panel).toBeVisible();
+    await expect(page.getByRole("button", { name: "메뉴 접기" })).toBeFocused();
   });
 });
 
@@ -121,7 +108,7 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
     await seedCollapsed(page);
   });
 
-  test("필터를 바꿔도 열린 채이고, 지도를 끌면 남고 누르면 닫히며, 다시 열면 접은 절이 접힌 채다", async ({
+  test("필터를 바꿔도 열린 채이고, 지도를 끌면 남고 누르면 닫힌다", async ({
     page,
   }) => {
     await installMockBackend(page);
@@ -136,10 +123,6 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
       page.locator('[data-testid="facility-marker-f-installed"]'),
     ).toBeVisible();
     await expect(page.locator("#map-filter-panel")).toBeVisible();
-    await expect(menuButton(page, "필터 (1)")).toBeVisible();
-    await page
-      .getByRole("button", { name: "배리어프리 시설", exact: true })
-      .click();
 
     await page.mouse.move(1000, 420);
     await page.mouse.down();
@@ -149,11 +132,6 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
 
     await clickEmptyMap(page, 1150, 300);
     await expect(page.locator("#map-filter-panel")).toHaveCount(0);
-
-    await menuButton(page, "필터 (1)").click();
-    await expect(
-      page.getByRole("button", { name: "배리어프리 시설" }),
-    ).toHaveAttribute("aria-expanded", "false");
   });
 
   test("검색·즐겨찾기·목록에서 고르면 닫고 그 자리로 가며 초점은 명소면 정보창, 건물이면 줄 버튼으로 가고 검색어는 남는다", async ({
@@ -237,7 +215,7 @@ test.describe("공개 지도 메뉴 — 모바일", () => {
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(size.width);
 
-      for (const name of ["필터", /^즐겨찾기/, /^목록/]) {
+      for (const name of [/^즐겨찾기/, /^목록/]) {
         await menuButton(page, name).click();
         const panel = page.locator(".ku-menu-panel");
         await expect(panel).toBeVisible();

@@ -116,6 +116,8 @@
   - 타일 어둡게(`.leaflet-tile-pane`의 `filter`): `:root[data-theme="dark"] .leaflet-tile-pane`로 걸고, `.ku-light-scope .leaflet-tile-pane`
     을 다크 선택자에 붙여(`:root[data-theme="dark"] .ku-light-scope .leaflet-tile-pane`) `filter: none`으로 푼다. 다크 쪽
     선택자의 특이도가 높아 `.ku-light-scope .leaflet-tile-pane`만으로는 지지 않는다. 밝은 범위 클래스가 Leaflet 컨테이너에 있든 그 바깥 틀에 있든 같이 풀린다(3.2).
+  - **[사용자]** 2026-12-23 공개 지도의 위성 사진은 테마를 따르지 않는다. 어둡게 하지 않고, 테마를 바꿔도 타일을 다시 받지 않으며,
+    캠퍼스 경계도 밝은 지도의 색을 쓴다. 토글은 위성에서도 켜 둔다 — 메뉴·창·팝업은 위성에서도 테마를 따르기 때문이다.
 - 화면의 다른 색은 모두 토큰을 읽는다(색 토큰 선언은 `globals.css`에만 있다). `document.body`로 띄우는 공개 모달도 `:root` 토큰을
   읽어 함께 바뀐다.
 - `src/components/MapWrapper.tsx` 로딩 자리의 `#f5f5f0`을 `var(--ku-bg)`로 바꾼다. 멘토링 설계 7.1대로 쓰이지 않는
@@ -249,4 +251,4 @@
 - 보기 패널. ⑥ 글자 크기 버튼의 자리는 ⑥에서 정한다.
 - 다른 탭의 변경을 지금 탭에 바로 반영하기(2.1).
 - 관리자 건물 상세·새 건물·로그인 화면의 토글(1.3).
-- 위성 타일의 다크 처리. 지금처럼 어둡게 필터만 받는다.
+- 위성 사진의 다크 처리. 2026-12-23부터 어둡게 필터도 받지 않는다(3.1).

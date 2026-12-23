@@ -1,5 +1,3 @@
-import type { CampusFlags } from "./FilterPanel";
-
 /** 공개 지도 메뉴. 설계: docs/specs/2026-10-27-map-menu-design.md */
 
 export type MenuPanel = "search" | "filter" | "favorites" | "browse";
@@ -23,12 +21,12 @@ export const MENU_PANEL_ID: Record<MenuPanel, string> = {
 const COLLAPSED_KEY = "ku_menu_collapsed";
 
 // localStorage는 꺼내는 것부터 던질 수 있어(사생활 보호 모드·차단) 저장소를 돌려주는 함수를 받는다.
-// 펼친 적이 있을 때("false")만 펼친다. 처음 방문·모르는 값·읽기 실패는 접힘(멘토링 설계 2장의 "없을 때")
+// 접은 적이 있을 때("true")만 접는다. 처음 방문·모르는 값·읽기 실패는 펼침(docs/specs/2026-12-23-ux-mockup-match-design.md 4장)
 export function readMenuCollapsed(storage: () => Pick<Storage, "getItem">) {
   try {
-    return storage().getItem(COLLAPSED_KEY) !== "false";
+    return storage().getItem(COLLAPSED_KEY) === "true";
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -46,16 +44,6 @@ export function writeMenuCollapsed(
 export function menuLayout(isMobile: boolean, collapsed: boolean): MenuLayout {
   if (isMobile) return "bar";
   return collapsed ? "rail" : "expanded";
-}
-
-/** 필터 패널에서 켠 조건 수. 명소·경사도는 지도 버튼이라 세지 않는다 */
-export function activeFilterCount(filters: {
-  activeCampuses: CampusFlags;
-  activeTypes: Record<string, boolean>;
-}) {
-  const count = (flags: Record<string, boolean>) =>
-    Object.values(flags).filter(Boolean).length;
-  return count(filters.activeCampuses) + count(filters.activeTypes);
 }
 
 /** 모바일 검색 패널이 들 세로 범위(설계 4.2). 화상 키보드는 레이아웃 뷰포트가 아니라 보이는 영역을 줄이거나 옮긴다 */
