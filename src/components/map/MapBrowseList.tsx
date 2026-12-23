@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { List, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { FacilityTypeIcon, LandmarkEmoji } from "./iconography";
 import { MENU_PANEL_ID } from "./mapMenu";
@@ -59,7 +59,7 @@ interface MapBrowsePanelProps {
   onClose: () => void;
 }
 
-/** 목록 패널 내용. 펼친 모습(왼쪽 아래 버튼 위)과 메뉴 패널이 같이 쓴다 */
+/** 메뉴의 목록 패널 내용 */
 export function MapBrowsePanel({
   items,
   empty,
@@ -124,65 +124,5 @@ export function MapBrowsePanel({
         </button>
       )}
     </section>
-  );
-}
-
-/** 펼친 모습의 왼쪽 아래 "현재 지도 목록". 접힌 줄·모바일에는 없다(멘토링 설계 6.2·6.3) */
-export default function MapBrowseList({
-  items,
-  empty,
-  outsideCount,
-  onShowAll,
-  open,
-  onToggle,
-  onClose,
-  onSelect,
-  isFront,
-  onActivate,
-  triggerRef,
-}: MapBrowsePanelProps & {
-  open: boolean;
-  onToggle: () => void;
-  isFront: boolean;
-  onActivate: () => void;
-  triggerRef: (element: HTMLElement | null) => void;
-}) {
-  const { t } = useLanguage();
-
-  return (
-    <div
-      className="ku-map-browse"
-      data-open={open}
-      data-front={isFront}
-      onPointerDownCapture={onActivate}
-      onFocusCapture={onActivate}
-    >
-      <button
-        ref={triggerRef}
-        className="ku-map-browse-trigger"
-        type="button"
-        aria-expanded={open}
-        aria-controls={MENU_PANEL_ID.browse}
-        onClick={() => {
-          onActivate();
-          onToggle();
-        }}
-      >
-        <List size={16} aria-hidden="true" />
-        <span>{t("mapBrowse")}</span>
-        {items.length > 0 && <strong>{items.length}</strong>}
-      </button>
-
-      {open && (
-        <MapBrowsePanel
-          items={items}
-          empty={empty}
-          outsideCount={outsideCount}
-          onShowAll={onShowAll}
-          onSelect={onSelect}
-          onClose={onClose}
-        />
-      )}
-    </div>
   );
 }

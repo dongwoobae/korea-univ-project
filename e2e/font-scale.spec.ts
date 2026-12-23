@@ -58,8 +58,9 @@ async function seedFavorite(page: Page) {
 
 /** check()·uncheck()처럼 누르기 전과 뒤의 상태를 함께 본다 */
 async function setSlope(page: Page, on: boolean, name = "경사도") {
+  // 모바일의 경사도는 상단 줄에 있다
   const button = page
-    .locator(".ku-map-actions")
+    .locator(".ku-quick-bar")
     .getByRole("button", { name, exact: true });
   await expect(button).toHaveAttribute("aria-pressed", String(!on));
   await button.click();
@@ -82,9 +83,6 @@ test.describe("글자 크기 — 버튼", () => {
     "축소",
     "글자 크기",
     "현 위치",
-    "위성 지도로 전환",
-    "경사도",
-    "명소",
     "피드백 보내기",
   ];
   const PLACES = [
@@ -302,7 +300,8 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
     {
       lang: "en",
       menu: "Map menu",
-      panels: [/^Search/, /^Filters/, /^Favorites/, /^List/],
+      filter: "Filters",
+      panels: [/^Search/, /^Favorites/, /^List/],
       sections: ["Accessible facilities", "Campus Areas"],
       slope: "Slope",
       fontScale: "Text size",
@@ -331,29 +330,20 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
         const nav = page.getByRole("navigation", { name: names.menu });
         await expect(nav).toBeVisible();
         expect(await fontPx(nav.getByRole("button").first())).toBe(12);
+        await nav.getByRole("button", { name: names.filter }).click();
+        const sheet = page.getByRole("dialog", { name: names.filter });
+        for (const section of names.sections)
+          await expect(sheet).toContainText(section);
+        // 글자가 아니라 넓혀 둔 누를 자리가 넘침으로 잡힌다
+        await page.addStyleTag({
+          content: ".ku-filter-sheet ::after { content: none !important; }",
+        });
+        await expectNoOverflow("필터", sheet);
+        await page.keyboard.press("Escape");
         const panel = page.locator(".ku-menu-panel");
-        for (const [index, name] of names.panels.entries()) {
+        for (const name of names.panels) {
           await nav.getByRole("button", { name }).click();
           await expect(panel).toBeVisible();
-          if (index === 1) {
-            for (const section of names.sections)
-              await expect(
-                panel.getByRole("button", { name: section, exact: true }),
-              ).toHaveAttribute("aria-expanded", "true");
-            await expect(panel.locator(".ku-chip").first()).toBeVisible();
-            const clipped = await panel
-              .locator(".ku-chip")
-              .evaluateAll((chips) =>
-                chips
-                  .filter(
-                    (chip) =>
-                      chip.scrollWidth > chip.clientWidth + 1 ||
-                      chip.scrollHeight > chip.clientHeight + 1,
-                  )
-                  .map((chip) => chip.textContent),
-              );
-            expect(clipped).toEqual([]);
-          }
           await expectNoOverflow(String(name), panel);
           await nav.getByRole("button", { name }).click();
           await expect(panel).toHaveCount(0);

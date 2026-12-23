@@ -1,30 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { FacilityType, MapFacility } from "@/types/domain";
-import {
-  browseEmptyReason,
-  popupInsets,
-  quickFacilityTypes,
-} from "./firstScreen";
+import { browseEmptyReason, popupInsets } from "./firstScreen";
 
 // 설계: docs/specs/2026-12-22-ux-improvements-design.md
-
-const type = (code: string) => ({ code }) as FacilityType;
-const facility = (code: string | null) =>
-  ({ facility_types: code ? { code } : null }) as MapFacility;
-
-it("상단 줄은 지도에 시설이 있는 종류만 받은 차례대로 보인다", () => {
-  expect(
-    quickFacilityTypes(
-      [type("restroom"), type("lounge"), type("ramp")],
-      [
-        facility("ramp"),
-        facility("restroom"),
-        facility("ramp"),
-        facility(null),
-      ],
-    ).map(({ code }) => code),
-  ).toEqual(["restroom", "ramp"]);
-});
 
 it.each([
   [["error", "loading"], true, "error"],
@@ -48,7 +25,7 @@ describe("정보창 여백", () => {
     [
       "세로는 버튼 열을 비킨다",
       { kind: "portrait", layout: "bar", detailOpen: false, size: phone },
-      { top: 72, right: 80, bottom: 100, left: 12 },
+      { top: 72, right: 66, bottom: 100, left: 12 },
     ],
     [
       "세로에서 경사도 범례가 있으면 그 위다",
@@ -59,7 +36,7 @@ describe("정보창 여백", () => {
         legendOpen: true,
         size: phone,
       },
-      { top: 72, right: 80, bottom: 164, left: 12 },
+      { top: 72, right: 66, bottom: 164, left: 12 },
     ],
     [
       "펼친 웹에서 양쪽을 다 비킬 폭이 없으면 닫기가 있는 오른쪽만 지킨다",
@@ -104,7 +81,7 @@ describe("정보창 여백", () => {
     [
       "웹 펼침에서 상세가 열리면 그 폭만큼 더 비킨다",
       { kind: "web", layout: "expanded", detailOpen: true, size: laptop },
-      { top: 80, right: 436, bottom: 20, left: 356 },
+      { top: 80, right: 436, bottom: 20, left: 300 },
     ],
   ] as const)("%s", (_name, input, expected) => {
     expect(popupInsets({ legendOpen: false, ...input })).toEqual(expected);

@@ -19,7 +19,6 @@ import {
   Minus,
   Plus,
   Satellite,
-  Star,
   X,
 } from "lucide-react";
 import type {
@@ -40,10 +39,15 @@ import SidePanel from "@/components/SidePanel";
 import Toast from "@/components/Toast";
 import { useLanguage } from "@/lib/LanguageContext";
 import SearchControl from "./SearchControl";
-import FilterPanel, { type FilterSections } from "./FilterPanel";
+import FilterPanel from "./FilterPanel";
+import FilterSheet from "./FilterSheet";
+import FilterTip from "./FilterTip";
+import { readFilterTipSeen, writeFilterTipSeen } from "./filterTipSeen";
+import FacilityResults, { type FacilityResultGroup } from "./FacilityResults";
+import { facilityPlace, facilityPlaceLabel } from "./facilityDisplay";
 import FeedbackButton from "./FeedbackButton";
 import FontScaleControl from "./FontScaleControl";
-import FavoritesList from "./FavoritesList";
+import FavoritesList, { type FacilityFavorite } from "./FavoritesList";
 import LanguageSwitcher from "./LanguageSwitcher";
 import ThemeToggleButton from "./ThemeToggleButton";
 import SlopeLayer from "./SlopeLayer";
@@ -61,7 +65,7 @@ import PopupRequests, {
 } from "./PopupRequests";
 import { browseDetail } from "./browseDetail";
 import FacilityQuickBar from "./FacilityQuickBar";
-import { browseEmptyReason, quickFacilityTypes } from "./firstScreen";
+import { browseEmptyReason } from "./firstScreen";
 import {
   BUILDING_LABEL_MIN_ZOOM,
   detailPadding,
@@ -71,13 +75,10 @@ import {
 } from "./buildingLabel";
 import { useMapData } from "./useMapData";
 import MapErrorBanner from "./MapErrorBanner";
-import MapBrowseList, {
-  MapBrowsePanel,
-  type MapBrowseItem,
-} from "./MapBrowseList";
+import { MapBrowsePanel, type MapBrowseItem } from "./MapBrowseList";
 import MapMenuNav from "./MapMenuNav";
 import MapMenuPanel from "./MapMenuPanel";
-import { activeFilterCount, MENU_PANEL_ID, type MenuPanel } from "./mapMenu";
+import type { MenuPanel } from "./mapMenu";
 import MapMarker from "./MapMarker";
 import { stationName } from "./subwayStations";
 import { useMapEscape } from "./useMapEscape";
@@ -89,6 +90,10 @@ import MapViewportObserver, {
 import { CARTO_ATTRIBUTION, getCartoTileUrl } from "@/lib/mapTiles";
 import { useColorMode } from "@/lib/useColorMode";
 import { useFontScale } from "@/lib/useFontScale";
+import {
+  readFacilityFavorites,
+  writeFacilityFavorites,
+} from "@/lib/facilityFavorites";
 import "./map-ui.css";
 import { KU_BOUNDS } from "@/lib/mapBounds";
 import { isCompactLandscape, isCompactViewport } from "@/lib/viewport";
@@ -298,6 +303,33 @@ function facilityBrowseItem(
   };
 }
 
+function localizedPlace(facility: MapFacility, lang: "ko" | "en" | "zh") {
+  const type = facility.facility_types ?? {};
+  return facilityPlace({
+    building: localizedValue(
+      facility.buildings?.name,
+      facility.buildings?.name_en,
+      undefined,
+      lang,
+    ),
+    floor: localizedValue(
+      facility.floor_info,
+      facility.floor_info_en,
+      facility.floor_info_zh,
+      lang,
+    ),
+    name: localizedValue(
+      facility.name,
+      facility.name_en,
+      facility.name_zh,
+      lang,
+    ),
+    placeLabel: facilityPlaceLabel(type, lang),
+    dbTypeLabel:
+      localizedValue(type.label, type.label_en, type.label_zh, lang) ?? "",
+  });
+}
+
 function landmarkBrowseItem(
   landmark: Landmark,
   lang: "ko" | "en" | "zh",
@@ -377,14 +409,13 @@ export default function Map() {
   const [showLandmarks, setShowLandmarks] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
   const [viewport, setViewport] = useState<MapViewport | null>(null);
-  const [frontMapPanel, setFrontMapPanel] = useState<"filter" | "browse">(
-    "filter",
+  const [popupKey, setPopupKey] = useState<string | null>(null);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [facilityFavoriteIds, setFacilityFavoriteIds] = useState(
+    readFacilityFavorites,
   );
+  const [filterTipSeen, setFilterTipSeen] = useState(readFilterTipSeen);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterSections, setFilterSections] = useState<FilterSections>({
-    campus: true,
-    facility: true,
-  });
   const menu = useMapMenu(isMobile);
   const { dismiss: dismissMenu, handleBreakpoint } = menu;
   const [userLocation, setUserLocation] = useState<{
@@ -394,10 +425,10 @@ export default function Map() {
   } | null>(null);
   const [locating, setLocating] = useState(false);
   const [activeCampuses, setActiveCampuses] = useState({
-    의료원: false,
-    녹지캠퍼스: false,
-    인문사회계: false,
-    자연계: false,
+    의료원: true,
+    녹지캠퍼스: true,
+    인문사회계: true,
+    자연계: true,
   });
   const { lang, setLang, t } = useLanguage();
   // 화면 낭독기가 고른 언어의 발음으로 읽게 한다. 관리자 화면은 한국어라 떠날 때 되돌린다
@@ -448,7 +479,56 @@ export default function Map() {
     viewport,
   ]);
 
+  // 목록이 지도를 따라 다시 늘어서지 않게 지금 화면이 아니라 캠퍼스 가운데(알면 내 위치)에서 가까운 순이다
+  const resultGroups = useMemo<FacilityResultGroup[]>(() => {
+    const origin = userLocation ?? { lat: KU_CENTER[0], lng: KU_CENTER[1] };
+    return facilityTypes
+      .filter(({ code }) => activeTypes[code])
+      .map((type) => {
+        const title = facilityPlaceLabel(type, lang);
+        return {
+          code: type.code,
+          title,
+          items: facilities
+            .filter((facility) => facility.facility_types?.code === type.code)
+            .map((facility) => ({
+              id: facility.id,
+              key: `facility-${facility.id}`,
+              ...localizedPlace(facility, lang),
+              lat: facility.lat!,
+              lng: facility.lng!,
+            }))
+            .sort(
+              (a, b) =>
+                mapDistanceMeters(origin, a) - mapDistanceMeters(origin, b),
+            ),
+        };
+      });
+  }, [activeTypes, facilities, facilityTypes, lang, userLocation]);
+
+  const facilityFavorites: FacilityFavorite[] = facilityFavoriteIds.flatMap(
+    (id) => {
+      const facility = facilities.find((item) => item.id === id);
+      if (!facility) return [];
+      const { title, tooltip } = localizedPlace(facility, lang);
+      return [
+        {
+          id,
+          code: facility.facility_types?.code ?? "",
+          name: [title, tooltip].filter(Boolean).join(" · "),
+          lat: facility.lat!,
+          lng: facility.lng!,
+        },
+      ];
+    },
+  );
+
   const mapRef = useRef<L.Map | null>(null);
+  // 확대하면 묶음이 갈려 마우스를 올린 마커가 mouseout 없이 사라진다
+  const handleViewport = useCallback((next: MapViewport) => {
+    setViewport(next);
+    setHoveredKey(null);
+  }, []);
   /** 다른 곳으로 옮길 때 쓴다. 정보창을 연 채 옮기면 도착한 뒤 Leaflet이 정보창 자리로 되돌린다 */
   function mapToMove() {
     cancelPopupRequest();
@@ -848,8 +928,15 @@ export default function Map() {
     );
   }
 
+  function confirmFilterTip() {
+    if (filterTipSeen) return;
+    writeFilterTipSeen();
+    setFilterTipSeen(true);
+  }
+
   function toggleMenuPanel(panel: MenuPanel) {
     if (panel === "favorites") setFavoritesList(loadFavoritesFromStorage());
+    if (panel === "filter") confirmFilterTip();
     menu.toggle(panel);
   }
 
@@ -903,8 +990,21 @@ export default function Map() {
     pickBuildingFromMenu(() => handleSelectById(id, name));
   }
 
-  function handleBrowseSelect(item: MapBrowseItem) {
-    moveAndOpenPopup(item);
+  function handleFacilityFavoriteSelect(favorite: FacilityFavorite) {
+    setActiveTypes((previous) => ({ ...previous, [favorite.code]: true }));
+    moveAndOpenPopup({
+      key: `facility-${favorite.id}`,
+      lat: favorite.lat,
+      lng: favorite.lng,
+    });
+  }
+
+  function toggleFacilityFavorite(id: string) {
+    const next = facilityFavoriteIds.includes(id)
+      ? facilityFavoriteIds.filter((favorite) => favorite !== id)
+      : [...facilityFavoriteIds, id];
+    writeFacilityFavorites(next);
+    setFacilityFavoriteIds(next);
   }
 
   /** 켠 시설과 명소가 모두 들어오게 맞춘다 */
@@ -934,6 +1034,15 @@ export default function Map() {
     else mapRef.current?.zoomOut();
   }
 
+  function toggleLandmarks() {
+    cancelPopupRequest();
+    setShowLandmarks((show) => !show);
+  }
+
+  function toggleSlope() {
+    setShowSlope((show) => !show);
+  }
+
   function toggleFacilityType(code: string) {
     cancelPopupRequest();
     setActiveTypes((previous) => ({ ...previous, [code]: !previous[code] }));
@@ -954,14 +1063,14 @@ export default function Map() {
     else return false;
     return true;
   });
+  const openKey = popupOpen ? popupKey : null;
   const quickBarReady =
     statuses.facilities === "ready" && statuses.facilityTypes === "ready";
   // 모바일은 상세가 지도 버튼과 아래 메뉴를 숨기고, 검색 패널이 같은 자리에 열린다(docs/specs/2026-12-22-ux-improvements-design.md 1.2)
   const quickBarHidden =
     layout === "bar" && (Boolean(selectedBuilding) || openPanel === "search");
   const menuCounts = {
-    filter: activeFilterCount({ activeCampuses, activeTypes }),
-    favorites: favoritesList.length,
+    favorites: favoritesList.length + facilityFavorites.length,
     browse: browseItems.length,
   };
   const emptySources: ("facilities" | "facilityTypes" | "landmarks")[] = [
@@ -999,8 +1108,6 @@ export default function Map() {
       onSetAllTypes={setAllFacilityTypes}
       activeCampuses={activeCampuses}
       setActiveCampuses={setActiveCampuses}
-      sections={filterSections}
-      setSections={setFilterSections}
       empty={
         statuses.facilityTypes === "error"
           ? { text: t("errFacilityTypes"), onRetry: retry.facilityTypes }
@@ -1065,7 +1172,7 @@ export default function Map() {
           maxZoom={19}
         />
         <BoundsController />
-        <MapViewportObserver onChange={setViewport} />
+        <MapViewportObserver onChange={handleViewport} />
         <MapPressCloser onPress={dismissMenu} />
         <PopupRequests />
         <MapLabels />
@@ -1111,6 +1218,8 @@ export default function Map() {
           facilities={facilities}
           activeTypes={activeTypes}
           zoom={viewport?.zoom ?? 16}
+          onHover={setHoveredKey}
+          onOpen={setPopupKey}
         />
         <LandmarkMarkers
           landmarks={landmarks}
@@ -1163,83 +1272,48 @@ export default function Map() {
 
       {/* 메뉴는 Leaflet 컨테이너 밖에 둔다 — 안을 누르면 지도 누르기로 읽힌다(docs/specs/2026-10-27-map-menu-design.md 5.3) */}
       {layout === "expanded" && (
-        <>
+        <div className="ku-home-panel">
           <SearchControl
             {...searchProps}
-            resultsHidden={openPanel !== null}
-            onActivate={dismissMenu}
+            homePanel
             inputRef={menu.triggerRefs.search}
             trailing={
-              <>
-                <button
-                  ref={menu.triggerRefs.favorites}
-                  className="ku-favorite-button"
-                  type="button"
-                  onClick={() => toggleMenuPanel("favorites")}
-                  aria-label={
-                    favoritesList.length > 0
-                      ? `${t("favorites")} (${favoritesList.length})`
-                      : t("favorites")
-                  }
-                  aria-expanded={openPanel === "favorites"}
-                  aria-controls={MENU_PANEL_ID.favorites}
-                  title={t("favorites")}
-                >
-                  <Star size={17} fill="currentColor" aria-hidden="true" />
-                  {favoritesList.length > 0 && (
-                    <span className="ku-favorite-badge" aria-hidden="true">
-                      {favoritesList.length}
-                    </span>
-                  )}
-                </button>
-                <button
-                  ref={menu.collapseButtonRef}
-                  className="ku-icon-button"
-                  type="button"
-                  onClick={() => menu.setCollapsed(true)}
-                  aria-label={t("menuCollapse")}
-                  title={t("menuCollapse")}
-                >
-                  <ChevronsLeft size={18} aria-hidden="true" />
-                </button>
-              </>
+              <button
+                ref={menu.collapseButtonRef}
+                className="ku-home-collapse"
+                type="button"
+                onClick={() => menu.setCollapsed(true)}
+                aria-label={t("menuCollapse")}
+                title={t("menuCollapse")}
+              >
+                <ChevronsLeft size={14} aria-hidden="true" />
+              </button>
             }
           />
-          {openPanel === "favorites" && (
-            <FavoritesList
-              favorites={favoritesList}
-              onSelect={handleFavoriteSelect}
-            />
-          )}
-          <div
-            className="ku-filter-panel"
-            data-front={frontMapPanel === "filter"}
-            onPointerDownCapture={() => setFrontMapPanel("filter")}
-            onFocusCapture={() => setFrontMapPanel("filter")}
-          >
+          <div className="ku-home-panel-body">
             {filterPanel}
+            {statuses.facilities === "ready" && (
+              <FacilityResults
+                groups={resultGroups}
+                selectedKey={hoveredKey ?? openKey}
+                scrollToKey={openKey}
+                favoriteIds={facilityFavoriteIds}
+                onSelect={moveAndOpenPopup}
+                onToggleFavorite={toggleFacilityFavorite}
+              />
+            )}
           </div>
-          {!selectedBuilding && (
-            <MapBrowseList
-              items={browseItems}
-              empty={browseEmpty}
-              outsideCount={outsideCount}
-              onShowAll={handleShowAll}
-              open={openPanel === "browse"}
-              onToggle={() => toggleMenuPanel("browse")}
-              onClose={menu.closeAndRestoreFocus}
-              onSelect={handleBrowseSelect}
-              isFront={frontMapPanel === "browse"}
-              onActivate={() => setFrontMapPanel("browse")}
-              triggerRef={menu.triggerRefs.browse}
-            />
-          )}
-        </>
+        </div>
       )}
 
       {quickBarReady && (
         <FacilityQuickBar
-          types={quickFacilityTypes(facilityTypes, facilities)}
+          types={facilityTypes}
+          slope={
+            layout === "bar"
+              ? { active: showSlope, onToggle: toggleSlope }
+              : undefined
+          }
           activeTypes={activeTypes}
           onToggle={toggleFacilityType}
           layout={layout}
@@ -1263,50 +1337,78 @@ export default function Map() {
         />
       )}
 
-      {layout !== "expanded" && openPanel && (
-        <MapMenuPanel
-          layout={layout}
-          panel={openPanel}
-          title={openPanel === "filter" ? t("filterTitle") : undefined}
+      {layout === "bar" && openPanel === "filter" && (
+        <FilterSheet
+          slope={showSlope}
+          onToggleSlope={toggleSlope}
+          satellite={tileMode === "satellite"}
+          onSetSatellite={(satellite) =>
+            setTileMode(satellite ? "satellite" : "street")
+          }
+          showLandmarks={showLandmarks}
+          onToggleLandmarks={toggleLandmarks}
+          landmarkCount={landmarks.length}
+          onClose={menu.closeAndRestoreFocus}
         >
-          {openPanel === "search" && (
-            <SearchControl
-              {...searchProps}
-              panelMode
-              trailing={
-                layout === "bar" ? (
-                  <button
-                    className="ku-icon-button ku-search-close"
-                    type="button"
-                    onClick={menu.closeAndRestoreFocus}
-                    aria-label={t("searchClose")}
-                    title={t("searchClose")}
-                  >
-                    <X size={18} aria-hidden="true" />
-                  </button>
-                ) : undefined
-              }
-            />
-          )}
-          {openPanel === "filter" && filterPanel}
-          {openPanel === "favorites" && (
-            <FavoritesList
-              favorites={favoritesList}
-              onSelect={handleFavoriteSelect}
-            />
-          )}
-          {openPanel === "browse" && (
-            <MapBrowsePanel
-              items={browseItems}
-              empty={browseEmpty}
-              outsideCount={outsideCount}
-              onShowAll={handleShowAll}
-              onSelect={handleBrowseSelect}
-              onClose={menu.closeAndRestoreFocus}
-            />
-          )}
-        </MapMenuPanel>
+          {filterPanel}
+        </FilterSheet>
       )}
+
+      {layout === "bar" &&
+        !filterTipSeen &&
+        !loadingMap &&
+        !openPanel &&
+        !popupOpen &&
+        !selectedBuilding && <FilterTip onConfirm={confirmFilterTip} />}
+
+      {layout !== "expanded" &&
+        openPanel &&
+        !(layout === "bar" && openPanel === "filter") && (
+          <MapMenuPanel
+            layout={layout}
+            panel={openPanel}
+            title={openPanel === "filter" ? t("menuFilter") : undefined}
+          >
+            {openPanel === "search" && (
+              <SearchControl
+                {...searchProps}
+                panelMode
+                trailing={
+                  layout === "bar" ? (
+                    <button
+                      className="ku-icon-button ku-search-close"
+                      type="button"
+                      onClick={menu.closeAndRestoreFocus}
+                      aria-label={t("searchClose")}
+                      title={t("searchClose")}
+                    >
+                      <X size={18} aria-hidden="true" />
+                    </button>
+                  ) : undefined
+                }
+              />
+            )}
+            {openPanel === "filter" && filterPanel}
+            {openPanel === "favorites" && (
+              <FavoritesList
+                favorites={favoritesList}
+                facilities={facilityFavorites}
+                onSelect={handleFavoriteSelect}
+                onSelectFacility={handleFacilityFavoriteSelect}
+              />
+            )}
+            {openPanel === "browse" && (
+              <MapBrowsePanel
+                items={browseItems}
+                empty={browseEmpty}
+                outsideCount={outsideCount}
+                onShowAll={handleShowAll}
+                onSelect={moveAndOpenPopup}
+                onClose={menu.closeAndRestoreFocus}
+              />
+            )}
+          </MapMenuPanel>
+        )}
 
       <div
         className="ku-attribution"
@@ -1411,55 +1513,63 @@ export default function Map() {
             <LocateFixed size={19} aria-hidden="true" />
             <span className="ku-map-action-label">{t("myLocationLabel")}</span>
           </button>
-          <button
-            className="ku-map-action ku-map-action--labeled ku-map-action--satellite"
-            type="button"
-            onClick={() =>
-              setTileMode((mode) =>
-                mode === "street" ? "satellite" : "street",
-              )
-            }
-            title={
-              tileMode === "street" ? t("tileToSatellite") : t("tileToStreet")
-            }
-            aria-label={
-              tileMode === "street" ? t("tileToSatellite") : t("tileToStreet")
-            }
-          >
-            {tileMode === "street" ? (
-              <Satellite size={19} aria-hidden="true" />
-            ) : (
-              <MapIcon size={19} aria-hidden="true" />
-            )}
-            <span className="ku-map-action-label">
-              {tileMode === "street" ? t("tileSatellite") : t("tileStreet")}
-            </span>
-          </button>
-          <button
-            className="ku-map-action ku-map-action--labeled"
-            type="button"
-            onClick={() => setShowSlope((show) => !show)}
-            aria-pressed={showSlope}
-            title={t("slopeToggle")}
-            aria-label={t("slopeToggle")}
-          >
-            <SlopeLineIcon size={19} aria-hidden="true" />
-            <span className="ku-map-action-label">{t("slopeToggle")}</span>
-          </button>
-          <button
-            className="ku-map-action ku-map-action--labeled"
-            type="button"
-            onClick={() => {
-              cancelPopupRequest();
-              setShowLandmarks((show) => !show);
-            }}
-            aria-pressed={showLandmarks}
-            title={t("landmarkToggle")}
-            aria-label={t("landmarkToggle")}
-          >
-            <LANDMARK_CATEGORY_ICON size={19} aria-hidden="true" />
-            <span className="ku-map-action-label">{t("landmarkToggle")}</span>
-          </button>
+          {/* 모바일은 필터 창에 있다(docs/specs/2026-12-23-ux-mockup-match-design.md 3장) */}
+          {!isMobile && (
+            <>
+              <button
+                className="ku-map-action ku-map-action--labeled"
+                type="button"
+                onClick={() =>
+                  setTileMode((mode) =>
+                    mode === "street" ? "satellite" : "street",
+                  )
+                }
+                title={
+                  tileMode === "street"
+                    ? t("tileToSatellite")
+                    : t("tileToStreet")
+                }
+                aria-label={
+                  tileMode === "street"
+                    ? t("tileToSatellite")
+                    : t("tileToStreet")
+                }
+              >
+                {tileMode === "street" ? (
+                  <Satellite size={19} aria-hidden="true" />
+                ) : (
+                  <MapIcon size={19} aria-hidden="true" />
+                )}
+                <span className="ku-map-action-label">
+                  {tileMode === "street" ? t("tileSatellite") : t("tileStreet")}
+                </span>
+              </button>
+              <button
+                className="ku-map-action ku-map-action--labeled"
+                type="button"
+                onClick={toggleSlope}
+                aria-pressed={showSlope}
+                title={t("slopeToggle")}
+                aria-label={t("slopeToggle")}
+              >
+                <SlopeLineIcon size={19} aria-hidden="true" />
+                <span className="ku-map-action-label">{t("slopeToggle")}</span>
+              </button>
+              <button
+                className="ku-map-action ku-map-action--labeled"
+                type="button"
+                onClick={toggleLandmarks}
+                aria-pressed={showLandmarks}
+                title={t("landmarkToggle")}
+                aria-label={t("landmarkToggle")}
+              >
+                <LANDMARK_CATEGORY_ICON size={19} aria-hidden="true" />
+                <span className="ku-map-action-label">
+                  {t("landmarkToggle")}
+                </span>
+              </button>
+            </>
+          )}
           {layout === "expanded" && (
             <ThemeToggleButton
               className="ku-map-action ku-map-action--labeled"

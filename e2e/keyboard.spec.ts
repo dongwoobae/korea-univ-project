@@ -43,7 +43,7 @@ test("키보드만으로 시설을 켜고 목록에서 골라 정보창을 닫�
   await quick(page, "엘리베이터").press("Enter");
   await quick(page, "경사로").press("Space");
   await keyboard.press("Tab");
-  await expect(quick(page, "장애인 주차")).toBeInViewport({ ratio: 1 });
+  await expect(quick(page, "주차")).toBeInViewport({ ratio: 1 });
 
   await menuButton(page, /^목록/).press("Enter");
   await page
@@ -183,7 +183,6 @@ test("언어를 바꾸면 시설·묶음·명소·지하철역 마커의 이름�
   await page.getByTitle("English").click();
   for (const name of ["2 facilities", "Squirrel Trail", "Goryeodae Station"]) {
     await expect(marker(page, name)).toBeVisible();
-    await expect(marker(page, name)).toHaveAttribute("title", name);
   }
   await marker(page, "2 facilities").click();
   await expect(

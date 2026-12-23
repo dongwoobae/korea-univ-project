@@ -15,6 +15,7 @@ import {
 import { useFacilityTypes } from "@/lib/facilityTypesStore";
 import { FACILITY_CLUSTER_ICON_SVG, sizedIconSvg } from "@/lib/mapIcons";
 import MapMarker from "./MapMarker";
+import { facilityPlace, facilityPlaceLabel } from "./facilityDisplay";
 import { facilityMarkerName } from "./markerName";
 import { POPUP_OPTIONS } from "./PopupInsets";
 import { popupTitleId } from "./PopupRequests";
@@ -124,12 +125,17 @@ interface FacilityMarkersProps {
   facilities: MapFacility[];
   activeTypes: Record<string, boolean>;
   zoom: number;
+  /** 참조가 바뀌면 memo가 깨진다. setState를 그대로 넘긴다 */
+  onHover: (key: string | null) => void;
+  onOpen: (key: string) => void;
 }
 
 function FacilityMarkers({
   facilities,
   activeTypes,
   zoom,
+  onHover,
+  onOpen,
 }: FacilityMarkersProps) {
   const { lang } = useLanguage();
   const map = useMap();
@@ -178,9 +184,40 @@ function FacilityMarkers({
             f.name_zh ?? f.facility_types?.label_zh,
             lang,
           ) ?? "";
+        const building = localized(
+          f.buildings?.name,
+          f.buildings?.name_en,
+          undefined,
+          lang,
+        );
+        const floor = localized(
+          f.floor_info,
+          f.floor_info_en,
+          f.floor_info_zh,
+          lang,
+        );
+        const type = f.facility_types ?? {};
+        const place = facilityPlace({
+          building,
+          floor,
+          name,
+          placeLabel: facilityPlaceLabel(type, lang),
+          dbTypeLabel:
+            localized(type.label, type.label_en, type.label_zh, lang) ?? "",
+        });
+        const key = `facility-${f.id}`;
         return (
           <MapMarker
             key={f.id}
+            label={
+              <>
+                <strong>{place.title}</strong>
+                {place.tooltip && ` · ${place.tooltip}`}
+              </>
+            }
+            labelOffset={34}
+            onHover={(hovered) => onHover(hovered ? key : null)}
+            onOpen={() => onOpen(key)}
             // lat/lng는 /api/facilities에서 not-null 필터를 거쳐 항상 존재
             position={[f.lat!, f.lng!]}
             icon={facilityMarkerIcon(
@@ -189,20 +226,10 @@ function FacilityMarkers({
             )}
             name={facilityMarkerName({
               name,
-              building: localized(
-                f.buildings?.name,
-                f.buildings?.name_en,
-                undefined,
-                lang,
-              ),
-              floor: localized(
-                f.floor_info,
-                f.floor_info_en,
-                f.floor_info_zh,
-                lang,
-              ),
+              building,
+              floor,
             })}
-            itemKeys={[`facility-${f.id}`]}
+            itemKeys={[key]}
             zIndexOffset={500}
           >
             <FacilityPopup facility={f} lang={lang} />

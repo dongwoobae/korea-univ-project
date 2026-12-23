@@ -93,9 +93,9 @@ export default function SearchControl({
   onQueryChange,
   onSelectBuilding,
   onSelectLandmark,
-  resultsHidden = false,
   onActivate,
   panelMode = false,
+  homePanel = false,
   inputRef,
   trailing,
 }: {
@@ -106,11 +106,11 @@ export default function SearchControl({
   onQueryChange: (query: string) => void;
   onSelectBuilding: (feature: BuildingFeature, label: string) => void;
   onSelectLandmark: (landmark: Landmark, label: string) => void;
-  /** 펼친 모습에서 즐겨찾기·목록이 열려 있으면 결과를 숨긴다 */
-  resultsHidden?: boolean;
   onActivate?: () => void;
   /** 접힌 줄·모바일의 검색 패널. Esc는 결과만이 아니라 패널을 닫는다(설계 4.2) */
   panelMode?: boolean;
+  /** 펼친 웹 패널. 시안대로 음성 검색이 없다 */
+  homePanel?: boolean;
   inputRef?: (element: HTMLInputElement | null) => void;
   trailing?: ReactNode;
 }) {
@@ -205,7 +205,7 @@ export default function SearchControl({
   const results = matchedResults.slice(0, 8);
 
   const hasQuery = query.trim().length > 0;
-  const listOpen = open && isFocused && !resultsHidden && hasQuery;
+  const listOpen = open && isFocused && hasQuery;
   const showListbox = listOpen && results.length > 0;
   const showNoResults = listOpen && results.length === 0;
 
@@ -397,17 +397,19 @@ export default function SearchControl({
               <X size={15} aria-hidden="true" />
             </button>
           )}
-          <button
-            className="ku-voice-button"
-            type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={handleVoiceSearch}
-            aria-label={t("voiceSearch")}
-            title={t("voiceSearch")}
-            data-listening={isListening}
-          >
-            <Mic size={17} aria-hidden="true" />
-          </button>
+          {!homePanel && (
+            <button
+              className="ku-voice-button"
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={handleVoiceSearch}
+              aria-label={t("voiceSearch")}
+              title={t("voiceSearch")}
+              data-listening={isListening}
+            >
+              <Mic size={17} aria-hidden="true" />
+            </button>
+          )}
           <span className="ku-visually-hidden" role="status" aria-live="polite">
             {isListening ? t("voiceListening") : ""}
           </span>

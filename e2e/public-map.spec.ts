@@ -35,7 +35,6 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     await expect(
       page.getByRole("button", { name: "위성 지도로 전환" }),
     ).toContainText("위성");
-    await expect(page.getByTitle("즐겨찾기")).toBeVisible();
     await expect(
       page.locator(".leaflet-overlay-pane path.leaflet-interactive").first(),
     ).toHaveAttribute("fill", "#963A32");
@@ -46,18 +45,8 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     await expect(
       page.locator('[data-testid^="landmark-marker-"]'),
     ).toContainText("🐿️");
-    for (const name of ["배리어프리 시설", "캠퍼스 영역"])
-      await expect(
-        page.getByRole("button", { name, exact: true }),
-      ).toHaveAttribute("aria-expanded", "true");
     const attributionBox = await page.locator(".ku-attribution").boundingBox();
     expect(attributionBox?.x).toBe(20);
-    const browseBox = await page
-      .locator(".ku-map-browse-trigger")
-      .boundingBox();
-    expect(browseBox!.y + browseBox!.height).toBeLessThanOrEqual(
-      attributionBox!.y,
-    );
     const providerLinks = page.locator(
       ".ku-attribution a:not(.ku-attribution-logo)",
     );
@@ -122,7 +111,8 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     ).toBeVisible();
 
     await page.reload();
-    await page.getByTitle("즐겨찾기").click();
+    await page.getByRole("button", { name: "메뉴 접기" }).click();
+    await page.getByRole("button", { name: "즐겨찾기 (1)" }).click();
     await expect(page.getByText("즐겨찾기 (1)")).toBeVisible();
     await expect(
       page
@@ -172,7 +162,9 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
       .locator('[data-testid="facility-marker-f-installed"]')
       .locator("..")
       .evaluate((marker: HTMLElement) => marker.click());
-    await expect(page.getByText("Central Plaza Ramp")).toBeVisible();
+    await expect(
+      page.locator(".leaflet-popup").getByText("Central Plaza Ramp"),
+    ).toBeVisible();
 
     await page
       .locator('[data-testid^="landmark-marker-"]')
