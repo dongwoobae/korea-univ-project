@@ -634,6 +634,18 @@
 }
 
 /* 펼친 웹 패널의 켠 시설 목록 */
+/* 넘치면 목록만 밀린다. 필터까지 한 상자로 밀면 스크롤 막대가 생길 때마다 좁아져 캠퍼스 버튼이 다음 줄로 넘어간다. 바깥
+   (.ku-home-panel-body)은 목록이 최소 높이까지 줄어도 모자랄 때만 밀린다 */
+.ku-home-panel-body > .ku-results {
+  flex: 0 1 auto;
+  min-height: 40px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.ku-home-panel-body > .ku-results:has(ul) {
+  min-height: 92px;
+}
 .ku-results section {
   padding: 8px 12px;
   border-top: 1px solid var(--ku-divider);

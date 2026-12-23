@@ -134,7 +134,7 @@ test("화면 밖 시설 수를 알리고 누르면 모두 보이게 맞춘다", 
   await expect(page.getByRole("button", { name: /모두 보기/ })).toHaveCount(0);
 });
 
-test("낮은 웹 화면에서 켠 시설이 많으면 패널이 로고를 덮지 않고 안에서 밀린다", async ({
+test("낮은 웹 화면에서 켠 시설이 많으면 패널이 로고를 덮지 않고 목록만 밀린다", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 650 });
@@ -149,8 +149,11 @@ test("낮은 웹 화면에서 켠 시설이 많으면 패널이 로고를 덮지
   const panel = (await page.locator(".ku-home-panel").boundingBox())!;
   const logo = (await page.locator(".ku-attribution").boundingBox())!;
   expect(panel.y + panel.height).toBeLessThanOrEqual(logo.y);
+  const filter = page.locator("#map-filter-panel");
+  const before = await filter.boundingBox();
   await rows.last().scrollIntoViewIfNeeded();
   await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  expect(await filter.boundingBox()).toEqual(before);
 });
 
 test("다크 지도의 마커 테두리는 회색이고 위성에서는 흰색이다", async ({
