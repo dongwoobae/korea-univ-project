@@ -81,6 +81,8 @@ test.describe("시안의 첫 화면", () => {
     await page.evaluate(() => localStorage.clear());
     await reopen();
     await tip.getByRole("button", { name: "확인" }).click();
+    await expect(tip).toContainText("건물을 누르면");
+    await tip.getByRole("button", { name: "확인" }).click();
     await expect(tip).toHaveCount(0);
 
     // 말풍선이 생기기 전에 다녀간 사람

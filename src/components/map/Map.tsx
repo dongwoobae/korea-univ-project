@@ -41,7 +41,7 @@ import { useLanguage } from "@/lib/LanguageContext";
 import SearchControl from "./SearchControl";
 import FilterPanel from "./FilterPanel";
 import FilterSheet from "./FilterSheet";
-import FilterTip from "./FilterTip";
+import FilterTip, { type TipStep } from "./FilterTip";
 import { readFilterTipSeen } from "./filterTipSeen";
 import FacilityResults, { type FacilityResultGroup } from "./FacilityResults";
 import { facilityPlace, facilityPlaceLabel } from "./facilityDisplay";
@@ -415,7 +415,9 @@ export default function Map() {
   const [facilityFavoriteIds, setFacilityFavoriteIds] = useState(
     readFacilityFavorites,
   );
-  const [filterTipSeen, setFilterTipSeen] = useState(readFilterTipSeen);
+  const [tipStep, setTipStep] = useState<TipStep | null>(() =>
+    readFilterTipSeen() ? null : "filter",
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const menu = useMapMenu(isMobile);
   const { dismiss: dismissMenu, handleBreakpoint } = menu;
@@ -623,6 +625,7 @@ export default function Map() {
       const opener = document.activeElement;
       detailOpenerRef.current = () => opener;
       setSelectedBuilding(building);
+      setTipStep(null);
       dismissMenu();
     },
     [dismissMenu],
@@ -929,13 +932,13 @@ export default function Map() {
     );
   }
 
-  function confirmFilterTip() {
-    setFilterTipSeen(true);
+  function confirmTip() {
+    setTipStep((step) => (step === "filter" ? "building" : null));
   }
 
   function toggleMenuPanel(panel: MenuPanel) {
     if (panel === "favorites") setFavoritesList(loadFavoritesFromStorage());
-    if (panel === "filter") confirmFilterTip();
+    if (panel === "filter" && tipStep === "filter") confirmTip();
     menu.toggle(panel);
   }
 
@@ -1356,11 +1359,13 @@ export default function Map() {
       )}
 
       {layout === "bar" &&
-        !filterTipSeen &&
+        tipStep &&
         !loadingMap &&
         !openPanel &&
         !popupOpen &&
-        !selectedBuilding && <FilterTip onConfirm={confirmFilterTip} />}
+        !selectedBuilding && (
+          <FilterTip step={tipStep} onConfirm={confirmTip} />
+        )}
 
       {layout !== "expanded" &&
         openPanel &&

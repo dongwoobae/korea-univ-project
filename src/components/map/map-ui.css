@@ -959,6 +959,10 @@
   border-bottom: 0;
   content: "";
 }
+/* 건물 안내는 가리킬 버튼이 없다 */
+.ku-filter-tip[data-step="building"]::after {
+  display: none;
+}
 .ku-filter-tip p {
   align-self: stretch;
   font-size: calc(13px * var(--ku-fs, 1));
