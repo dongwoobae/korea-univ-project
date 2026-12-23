@@ -42,7 +42,7 @@ import SearchControl from "./SearchControl";
 import FilterPanel from "./FilterPanel";
 import FilterSheet from "./FilterSheet";
 import FilterTip from "./FilterTip";
-import { readFilterTipSeen, writeFilterTipSeen } from "./filterTipSeen";
+import { readFilterTipSeen } from "./filterTipSeen";
 import FacilityResults, { type FacilityResultGroup } from "./FacilityResults";
 import { facilityPlace, facilityPlaceLabel } from "./facilityDisplay";
 import FeedbackButton from "./FeedbackButton";
@@ -91,6 +91,7 @@ import { CARTO_ATTRIBUTION, getCartoTileUrl } from "@/lib/mapTiles";
 import { useColorMode } from "@/lib/useColorMode";
 import { useFontScale } from "@/lib/useFontScale";
 import {
+  hasSavedFavorites,
   readFacilityFavorites,
   writeFacilityFavorites,
 } from "@/lib/facilityFavorites";
@@ -929,8 +930,6 @@ export default function Map() {
   }
 
   function confirmFilterTip() {
-    if (filterTipSeen) return;
-    writeFilterTipSeen();
     setFilterTipSeen(true);
   }
 
@@ -1000,6 +999,8 @@ export default function Map() {
   }
 
   function toggleFacilityFavorite(id: string) {
+    if (!hasSavedFavorites())
+      setToast({ message: t("favoriteSavedMsg"), type: "info" });
     const next = facilityFavoriteIds.includes(id)
       ? facilityFavoriteIds.filter((favorite) => favorite !== id)
       : [...facilityFavoriteIds, id];

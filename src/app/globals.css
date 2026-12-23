@@ -100,6 +100,13 @@
   --ku-drawer-dim: rgba(0, 0, 0, 0.5);
 }
 
+/* 휴대폰 브라우저가 누른 자리에 칠하는 파란색을 없앤다. leaflet.css는 링크(정보창 닫기)에 파란색을 따로 정하고 이 파일보다
+   뒤에 불린다 */
+html,
+.leaflet-container a {
+  -webkit-tap-highlight-color: transparent !important;
+}
+
 html,
 body {
   max-width: 100vw;

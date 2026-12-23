@@ -14,6 +14,10 @@ import PhotoCarousel from "@/components/sidepanel/PhotoCarousel";
 import FacilityList from "@/components/sidepanel/FacilityList";
 import FacilityRequestModal from "@/components/sidepanel/FacilityRequestModal";
 import { getPolygonRingCenter } from "@/lib/polygonCenter";
+import {
+  BUILDING_FAVORITES_KEY,
+  hasSavedFavorites,
+} from "@/lib/facilityFavorites";
 import { useSheetDrag } from "@/lib/useSheetDrag";
 import { isCompactLandscape, isCompactViewport } from "@/lib/viewport";
 import type { Feature, Polygon } from "geojson";
@@ -25,18 +29,16 @@ export type SidePanelPhoto = Pick<
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
-const FAVORITES_KEY = "ku_favorites";
-
 function loadFavorites(): Favorite[] {
   try {
-    return JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
+    return JSON.parse(localStorage.getItem(BUILDING_FAVORITES_KEY) ?? "[]");
   } catch {
     return [];
   }
 }
 
 function saveFavorites(list: Favorite[]) {
-  localStorage.setItem(FAVORITES_KEY, JSON.stringify(list));
+  localStorage.setItem(BUILDING_FAVORITES_KEY, JSON.stringify(list));
 }
 
 const TTS_LANG_MAP = { ko: "ko-KR", en: "en-US", zh: "zh-CN" };
@@ -173,7 +175,7 @@ export default function SidePanel({
 
   function toggleFavorite() {
     const favs = loadFavorites();
-    const isFirstTime = localStorage.getItem(FAVORITES_KEY) === null;
+    const isFirstTime = !hasSavedFavorites();
     const next = isFavorite
       ? favs.filter((f) => f.id !== buildingId)
       : [...favs, { id: buildingId, name: buildingName }];
