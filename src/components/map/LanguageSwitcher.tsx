@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Globe } from "lucide-react";
 import type { LangCode } from "@/lib/translations";
 
-const LANG_BUTTONS: {
+export const LANG_BUTTONS: {
   code: LangCode;
   label: string;
   mobileLabel: string;
@@ -127,6 +128,7 @@ export default function LanguageSwitcher({
         title={current.title}
         onClick={() => setOpen((value) => !value)}
       >
+        <Globe size={14} aria-hidden="true" />
         {current.mobileLabel}
       </button>
       {open && (

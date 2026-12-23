@@ -48,7 +48,7 @@ import { facilityPlace, facilityPlaceLabel } from "./facilityDisplay";
 import FeedbackButton from "./FeedbackButton";
 import FontScaleControl from "./FontScaleControl";
 import FavoritesList, { type FacilityFavorite } from "./FavoritesList";
-import LanguageSwitcher from "./LanguageSwitcher";
+import LanguageSwitcher, { LANG_BUTTONS } from "./LanguageSwitcher";
 import ThemeToggleButton from "./ThemeToggleButton";
 import SlopeLayer from "./SlopeLayer";
 import SlopeLegend from "./SlopeLegend";
@@ -434,6 +434,11 @@ export default function Map() {
     자연계: true,
   });
   const { lang, setLang, t } = useLanguage();
+  const [koreanDevice] = useState(() =>
+    navigator.language.toLowerCase().startsWith("ko"),
+  );
+  // 한국어 휴대폰에서 다른 언어로 보는 동안에는 되돌릴 수 있게 보인다(docs/specs/2026-12-23-ux-mockup-match-design.md 3장)
+  const showLanguageButton = !isMobile || !koreanDevice || lang !== "ko";
   // 화면 낭독기가 고른 언어의 발음으로 읽게 한다. 관리자 화면은 한국어라 떠날 때 되돌린다
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -1134,6 +1139,7 @@ export default function Map() {
       className="ku-map-shell ku-font-scope"
       data-building-labels-visible={buildingLabelsVisible}
       data-dark-map={darkMap}
+      data-language-button={showLanguageButton}
     >
       {/* 로딩 오버레이 */}
       {loadingMap && (
@@ -1352,6 +1358,32 @@ export default function Map() {
           showLandmarks={showLandmarks}
           onToggleLandmarks={toggleLandmarks}
           landmarkCount={landmarks.length}
+          language={
+            koreanDevice && (
+              <div className="ku-sheet-row">
+                <div>
+                  <strong>{t("sheetLanguage")}</strong>
+                </div>
+                <div
+                  className="ku-segmented"
+                  role="group"
+                  aria-label={t("sheetLanguage")}
+                >
+                  {LANG_BUTTONS.map(({ code, label, title }) => (
+                    <button
+                      key={code}
+                      type="button"
+                      title={title}
+                      aria-pressed={lang === code}
+                      onClick={() => setLang(code)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
+          }
           onClose={menu.closeAndRestoreFocus}
         >
           {filterPanel}
@@ -1588,11 +1620,13 @@ export default function Map() {
         </div>
       </div>
 
-      <LanguageSwitcher
-        lang={lang}
-        setLang={setLang}
-        panelOpen={Boolean(selectedBuilding)}
-      />
+      {showLanguageButton && (
+        <LanguageSwitcher
+          lang={lang}
+          setLang={setLang}
+          panelOpen={Boolean(selectedBuilding)}
+        />
+      )}
 
       {/* 툴팁 — 데스크탑만 */}
       {!isMobile && tooltip.visible && (

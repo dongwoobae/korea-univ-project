@@ -94,6 +94,31 @@ test.describe("시안의 첫 화면", () => {
     await expect(tip).toHaveCount(0);
   });
 
+  test.describe("한국어 휴대폰", () => {
+    test.use({ locale: "ko-KR", viewport: { width: 375, height: 667 } });
+    test("상단 언어 버튼이 없고, 필터 창에서 다른 언어로 바꾸면 나온다", async ({
+      page,
+    }) => {
+      sixTypes(await installMockBackend(page));
+      await openMap(page);
+      const button = page.locator(".ku-language-trigger");
+      await expect(button).toHaveCount(0);
+      await menuButton(page, /^필터/).click();
+      const sheet = page.getByRole("dialog");
+      expect(
+        await sheet.evaluate(
+          (element) => element.scrollHeight - element.clientHeight,
+        ),
+      ).toBeLessThanOrEqual(0);
+      await sheet.getByRole("button", { name: "EN", exact: true }).click();
+      await expect(sheet).toHaveAccessibleName("Filters");
+      await page.keyboard.press("Escape");
+      await button.click();
+      await page.getByRole("option", { name: "한국어" }).click();
+      await expect(button).toHaveCount(0);
+    });
+  });
+
   test("375×667: 필터 창이 밀지 않고 다 보이고, 경사도·위성·명소를 켠다", async ({
     page,
   }) => {

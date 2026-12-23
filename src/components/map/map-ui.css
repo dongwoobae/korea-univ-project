@@ -2156,6 +2156,13 @@
 
 /* src/lib/viewport.ts의 COMPACT_MEDIA_QUERY와 같은 조건 */
 @media (max-width: 767px), (orientation: landscape) and (max-height: 500px) {
+  .ku-map-shell {
+    /* 상단 언어 버튼이 오른쪽에서 차지하는 폭(16 + 58). 한국어 휴대폰에서는 버튼이 없다 */
+    --ku-language-space: 74px;
+  }
+  .ku-map-shell[data-language-button="false"] {
+    --ku-language-space: 0px;
+  }
   .ku-menu-nav--bar {
     position: absolute;
     z-index: 1100;
@@ -2193,7 +2200,7 @@
     box-shadow: 0 2px 8px rgba(28, 25, 23, 0.2);
     content: "";
   }
-  /* 아래에서 올라오는 패널. 위쪽 76px은 언어 버튼(16 + 48 + 12) 몫이다 */
+  /* 아래에서 올라오는 패널. 위쪽 76px은 상단 시설 줄과 언어 버튼 몫이다 */
   .ku-menu-panel[data-layout="bar"] {
     right: 16px;
     bottom: calc(var(--ku-menu-bar-height) + 8px);
@@ -2201,10 +2208,10 @@
     max-height: calc(100dvh - var(--ku-menu-bar-height) - 84px);
   }
   /* 위쪽 검색 패널. 보이는 영역(--ku-visible-*, MapMenuPanel이 맞춘다) 안에 들고 결과 목록만 줄어든다.
-     오른쪽은 언어 버튼 48 + 사이 8 */
+     오른쪽은 언어 버튼 + 사이 8 */
   .ku-menu-panel[data-layout="bar"][data-panel="search"] {
     top: calc(var(--ku-visible-top, 0px) + 16px);
-    right: 72px;
+    right: calc(var(--ku-language-space) + 8px);
     bottom: auto;
     display: flex;
     flex-direction: column;
@@ -2261,11 +2268,9 @@
     .ku-search-note:has(~ .ku-search-count:not(:empty)) {
     border-radius: 0;
   }
-  /* 모바일에서 보이는 것은 트리거뿐이다. 껍데기를 트리거로 옮겨 옆에 붙는
-     검색 닫기 버튼과 테두리·배경·크기를 똑같이 맞춘다. 컨테이너에 두면 테두리
-     2px만큼 커지고 배경도 반투명이라 혼자 눌린 것처럼 보인다. */
+  /* 모바일에서 보이는 것은 트리거뿐이라 껍데기를 트리거로 옮긴다. 크기와 높이는 상단 시설 줄과 맞춘다 */
   .ku-language {
-    top: 16px;
+    top: 15px;
     right: 16px;
     padding: 0;
     border: 0;
@@ -2276,19 +2281,29 @@
     display: none;
   }
   .ku-language-trigger {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 48px;
-    height: 48px;
-    border: 1px solid var(--ku-border-input);
-    border-radius: var(--ku-radius);
+    width: 58px;
+    height: 33px;
+    gap: 5px;
+    border: 1px solid transparent;
+    border-radius: 999px;
     color: var(--ku-text-1);
     background: var(--ku-surface);
     box-shadow: var(--ku-shadow-floating);
     cursor: pointer;
-    font-size: 14px;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  :root[data-theme="dark"] .ku-language-trigger {
+    border-color: var(--ku-border);
+  }
+  .ku-language-trigger::after {
+    position: absolute;
+    inset: -7px -3px;
+    content: "";
   }
   .ku-language[data-open="true"] .ku-language-trigger {
     color: var(--ku-crimson-600);
@@ -2302,7 +2317,7 @@
     min-width: 128px;
     padding: 4px;
     border: 1px solid var(--ku-border);
-    border-radius: var(--ku-radius);
+    border-radius: var(--ku-round-tile);
     background: var(--ku-map-control);
     box-shadow: var(--ku-shadow-overlay);
   }
@@ -2327,10 +2342,10 @@
   .ku-language[data-panel-open="true"] {
     right: 16px;
   }
-  /* 버튼은 언어 버튼과 위를 맞추고, 오른쪽 끝은 언어 버튼(16 + 48) 앞에서 흐려진다 */
+  /* 오른쪽 끝은 언어 버튼 앞에서, 언어 버튼이 없으면 화면 끝에서 흐려진다 */
   .ku-quick-bar[data-layout="bar"] {
     top: 9px;
-    right: 66px;
+    right: calc(var(--ku-language-space) + 2px);
     left: 12px;
   }
   .ku-quick-bar-track {
@@ -2342,6 +2357,12 @@
     gap: 5px;
     padding: 0 11px;
     font-size: calc(12px * var(--ku-fs, 1));
+  }
+  /* 언어 버튼이 없으면 자리가 넓어 네 개가 딱 맞게 들어간다 */
+  .ku-map-shell[data-language-button="false"] .ku-facility-pill {
+    gap: 6px;
+    padding: 0 14px;
+    font-size: calc(12.5px * var(--ku-fs, 1));
   }
   /* scrollbar-width를 모르는 iOS(18.2 전) */
   .ku-quick-bar-track::-webkit-scrollbar {

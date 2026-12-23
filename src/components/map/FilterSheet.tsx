@@ -45,6 +45,7 @@ export default function FilterSheet({
   showLandmarks,
   onToggleLandmarks,
   landmarkCount,
+  language,
   onClose,
 }: {
   children: ReactNode;
@@ -55,6 +56,8 @@ export default function FilterSheet({
   showLandmarks: boolean;
   onToggleLandmarks: () => void;
   landmarkCount: number;
+  /** 상단 언어 버튼을 숨기는 기기의 언어 줄 */
+  language: ReactNode;
   onClose: () => void;
 }) {
   const { t } = useLanguage();
@@ -133,6 +136,7 @@ export default function FilterSheet({
             checked={showLandmarks}
             onToggle={onToggleLandmarks}
           />
+          {language}
         </div>
       </div>
     </>
