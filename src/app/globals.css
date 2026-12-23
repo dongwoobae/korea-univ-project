@@ -231,11 +231,14 @@ a {
   will-change: auto;
 }
 
-/* 밝게 고정한 관리자 지도(.ku-light-scope)는 어둡게 하지 않는다 — docs/specs/2026-10-28-dark-mode-design.md 3.2 */
+/* 밝게 고정한 관리자 지도(.ku-light-scope)와 공개 지도의 위성 사진은 어둡게 하지 않는다 — docs/specs/2026-10-28-dark-mode-design.md 3.1·3.2 */
 :root[data-theme="dark"] .leaflet-tile-pane {
   filter: brightness(0.86) saturate(0.82);
 }
-:root[data-theme="dark"] .ku-light-scope .leaflet-tile-pane {
+:root[data-theme="dark"] .ku-light-scope .leaflet-tile-pane,
+:root[data-theme="dark"]
+  .ku-map-shell[data-dark-map="false"]
+  .leaflet-tile-pane {
   filter: none;
 }
 

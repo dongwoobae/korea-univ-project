@@ -156,7 +156,7 @@ test("낮은 웹 화면에서 켠 시설이 많으면 패널이 로고를 덮지
   expect(await filter.boundingBox()).toEqual(before);
 });
 
-test("다크 지도의 마커 테두리는 회색이고 위성에서는 흰색이다", async ({
+test("위성에서는 테마를 바꿔도 사진이 그대로이고 마커 테두리가 흰색이다", async ({
   page,
 }) => {
   await installMockBackend(page, { theme: "dark" });
@@ -167,4 +167,11 @@ test("다크 지도의 마커 테두리는 회색이고 위성에서는 흰색�
   await menuButton(page, /^필터/).click();
   await page.getByRole("button", { name: "위성", exact: true }).click();
   await expect(marker).toHaveCSS("border-top-color", "rgb(255, 255, 255)");
+
+  await expect(page.locator(".leaflet-tile-pane")).toHaveCSS("filter", "none");
+  const photo = page.locator(".leaflet-tile-pane > .leaflet-layer");
+  await photo.evaluate((element) => element.setAttribute("data-kept", ""));
+  await menuButton(page, /^라이트모드/).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
+  await expect(photo).toHaveAttribute("data-kept", "");
 });

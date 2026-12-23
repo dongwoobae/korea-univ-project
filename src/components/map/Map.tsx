@@ -1173,7 +1173,7 @@ export default function Map() {
         attributionControl={false}
       >
         <TileLayer
-          key={`${tileMode}-${darkMode ? "dark" : "light"}`}
+          key={`${tileMode}-${darkMap ? "dark" : "light"}`}
           url={
             tileMode === "street"
               ? getCartoTileUrl(darkMode)
@@ -1263,14 +1263,14 @@ export default function Map() {
             }
             style={(feature) => ({
               color:
-                (darkMode
+                (darkMap
                   ? satelliteCampusColor[feature?.properties?.campus]
                   : campusColor[feature?.properties?.campus]) ??
                 feature?.properties?.color,
               weight: 2,
               opacity: 0.45,
               fillColor:
-                (darkMode
+                (darkMap
                   ? satelliteCampusColor[feature?.properties?.campus]
                   : campusColor[feature?.properties?.campus]) ??
                 feature?.properties?.color,
