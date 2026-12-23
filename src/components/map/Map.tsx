@@ -1349,8 +1349,9 @@ export default function Map() {
         />
       )}
 
-      {filterSheetOpen && (
+      {layout === "bar" && (
         <FilterSheet
+          open={filterSheetOpen}
           slope={showSlope}
           onToggleSlope={toggleSlope}
           satellite={tileMode === "satellite"}

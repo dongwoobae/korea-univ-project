@@ -152,6 +152,14 @@ test.describe("시안의 첫 화면", () => {
     await expect(
       quickBar(page).getByRole("button", { name: "경사도" }),
     ).toHaveAttribute("aria-pressed", "true");
+
+    // 필터를 연 채 아래 메뉴를 누르면 바로 넘어간다
+    await menuButton(page, /^필터/).click();
+    await expect(sheet).toBeVisible();
+    await menuButton(page, /^검색/).click();
+    await expect(page.getByPlaceholder("건물 검색...")).toBeFocused();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator("#map-search-panel")).toBeVisible();
   });
 
   test("캠퍼스는 모두 켜진 채 시작하고, 전체 선택은 그 칸만 모두 켜고 끈다", async ({

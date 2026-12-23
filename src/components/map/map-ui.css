@@ -744,12 +744,12 @@
   color: var(--ku-star);
 }
 
-/* 모바일 필터 창과 첫 방문 말풍선(docs/specs/2026-12-23-ux-mockup-match-design.md 3장). 어두운 막은 아래 메뉴와 언어
+/* 모바일 필터 창과 첫 방문 말풍선(docs/specs/2026-12-23-ux-mockup-match-design.md 3장). 어두운 막은 언어
    버튼까지 덮는다 */
 .ku-sheet-backdrop {
   position: absolute;
   z-index: 1160;
-  inset: 0;
+  inset: 0 0 var(--ku-menu-bar-height);
   background: rgba(0, 0, 0, 0.45);
   opacity: 0;
   pointer-events: none;

@@ -38,8 +38,9 @@ function SwitchRow({
   );
 }
 
-/** 모바일 필터. 지도와 아래 메뉴를 어둡게 덮고 아래에서 올라온다(docs/specs/2026-12-23-ux-mockup-match-design.md 3장) */
+/** 모바일 필터. 지도를 어둡게 덮고 아래 메뉴 뒤에서 올라온다. 아래 메뉴는 그대로 눌린다(docs/specs/2026-12-23-ux-mockup-match-design.md 3장) */
 export default function FilterSheet({
+  open,
   children,
   slope,
   onToggleSlope,
@@ -51,6 +52,7 @@ export default function FilterSheet({
   language,
   onClose,
 }: {
+  open: boolean;
   children: ReactNode;
   slope: boolean;
   onToggleSlope: () => void;
@@ -65,41 +67,39 @@ export default function FilterSheet({
 }) {
   const { t } = useLanguage();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const [visible, setVisible] = useState(false);
-  const closeTimerRef = useRef<number | null>(null);
-
-  // 화면 밖에 한 번 그린 뒤 올려야 움직임이 보인다
+  // 닫혀도 다 내려갈 때까지 그려 둔다
+  const [rendered, setRendered] = useState(open);
+  const [entered, setEntered] = useState(false);
+  if (open && !rendered) setRendered(true);
   useEffect(() => {
-    const timer = window.setTimeout(() => setVisible(true), 10);
-    return () => {
-      window.clearTimeout(timer);
-      // 내려가는 사이 다른 메뉴를 열면 이 창은 바로 사라진다. 남은 타이머가 그 메뉴를 닫지 않게 한다
-      if (closeTimerRef.current !== null)
-        window.clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    };
-  }, []);
-
-  function close() {
-    if (closeTimerRef.current !== null) return;
-    setVisible(false);
-    closeTimerRef.current = window.setTimeout(onClose, CLOSE_MS);
-  }
+    const timer = window.setTimeout(
+      () => {
+        // 화면 밖에 한 번 그린 뒤 올려야 움직임이 보인다
+        setEntered(open);
+        if (!open) setRendered(false);
+      },
+      open ? 10 : CLOSE_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [open]);
+  const visible = open && entered;
 
   const sheetRef = useModalFocus<HTMLDivElement>({
-    onClose: close,
+    active: open,
+    onClose,
     initialFocusRef: closeRef,
   });
-  const { sheetStyle, handleProps } = useSheetDrag(true, close);
+  const { sheetStyle, handleProps } = useSheetDrag(open, onClose);
 
+  if (!rendered) return null;
   return (
     <>
       <div
         className="ku-sheet-backdrop"
         data-visible={visible}
-        onClick={close}
+        onClick={onClose}
       />
-      <div className="ku-sheet-clip">
+      <div className="ku-sheet-clip" inert={!open}>
         <div
           ref={sheetRef}
           className="ku-filter-sheet"
@@ -122,7 +122,7 @@ export default function FilterSheet({
             <button
               ref={closeRef}
               type="button"
-              onClick={close}
+              onClick={onClose}
               aria-label={t("closeLabel")}
             >
               <X size={24} strokeWidth={1.5} aria-hidden="true" />
