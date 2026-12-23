@@ -751,12 +751,27 @@
   z-index: 1160;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+.ku-sheet-backdrop[data-visible="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* 창이 아래 메뉴를 덮지 않고 그 뒤에서 올라오고 내려가게 메뉴 위에서 자른다. clip은 화면 밖의 버튼에 초점을 줘도 밀리지 않는다 */
+.ku-sheet-clip {
+  position: absolute;
+  z-index: 1170;
+  inset: 0 0 var(--ku-menu-bar-height);
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
 }
 .ku-filter-sheet {
   position: absolute;
-  z-index: 1170;
   right: 0;
-  bottom: var(--ku-menu-bar-height);
+  bottom: 0;
   left: 0;
   max-height: calc(100dvh - var(--ku-menu-bar-height) - 12px);
   overflow-y: auto;
@@ -764,6 +779,12 @@
   border-radius: 16px 16px 0 0;
   color: var(--ku-text-1);
   background: var(--ku-surface);
+  transform: translateY(100%);
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.ku-filter-sheet[data-visible="true"] {
+  transform: translateY(0);
+  pointer-events: auto;
 }
 .ku-sheet-handle {
   display: block;

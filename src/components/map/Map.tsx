@@ -1073,6 +1073,8 @@ export default function Map() {
     return true;
   });
   const openKey = popupOpen ? popupKey : null;
+  // 이 창은 지도 버튼을 덮으며 움직인다. 버튼을 먼저 숨기면 창보다 앞서 사라지고 늦게 돌아온다
+  const filterSheetOpen = layout === "bar" && openPanel === "filter";
   const quickBarReady =
     statuses.facilities === "ready" && statuses.facilityTypes === "ready";
   // 모바일은 상세가 지도 버튼과 아래 메뉴를 숨기고, 검색 패널이 같은 자리에 열린다(docs/specs/2026-12-22-ux-improvements-design.md 1.2)
@@ -1347,7 +1349,7 @@ export default function Map() {
         />
       )}
 
-      {layout === "bar" && openPanel === "filter" && (
+      {filterSheetOpen && (
         <FilterSheet
           slope={showSlope}
           onToggleSlope={toggleSlope}
@@ -1399,59 +1401,59 @@ export default function Map() {
           <FilterTip step={tipStep} onConfirm={confirmTip} />
         )}
 
-      {layout !== "expanded" &&
-        openPanel &&
-        !(layout === "bar" && openPanel === "filter") && (
-          <MapMenuPanel
-            layout={layout}
-            panel={openPanel}
-            title={openPanel === "filter" ? t("menuFilter") : undefined}
-          >
-            {openPanel === "search" && (
-              <SearchControl
-                {...searchProps}
-                panelMode
-                trailing={
-                  layout === "bar" ? (
-                    <button
-                      className="ku-icon-button ku-search-close"
-                      type="button"
-                      onClick={menu.closeAndRestoreFocus}
-                      aria-label={t("searchClose")}
-                      title={t("searchClose")}
-                    >
-                      <X size={18} aria-hidden="true" />
-                    </button>
-                  ) : undefined
-                }
-              />
-            )}
-            {openPanel === "filter" && filterPanel}
-            {openPanel === "favorites" && (
-              <FavoritesList
-                favorites={favoritesList}
-                facilities={facilityFavorites}
-                onSelect={handleFavoriteSelect}
-                onSelectFacility={handleFacilityFavoriteSelect}
-              />
-            )}
-            {openPanel === "browse" && (
-              <MapBrowsePanel
-                items={browseItems}
-                empty={browseEmpty}
-                outsideCount={outsideCount}
-                onShowAll={handleShowAll}
-                onSelect={moveAndOpenPopup}
-                onClose={menu.closeAndRestoreFocus}
-              />
-            )}
-          </MapMenuPanel>
-        )}
+      {layout !== "expanded" && openPanel && !filterSheetOpen && (
+        <MapMenuPanel
+          layout={layout}
+          panel={openPanel}
+          title={openPanel === "filter" ? t("menuFilter") : undefined}
+        >
+          {openPanel === "search" && (
+            <SearchControl
+              {...searchProps}
+              panelMode
+              trailing={
+                layout === "bar" ? (
+                  <button
+                    className="ku-icon-button ku-search-close"
+                    type="button"
+                    onClick={menu.closeAndRestoreFocus}
+                    aria-label={t("searchClose")}
+                    title={t("searchClose")}
+                  >
+                    <X size={18} aria-hidden="true" />
+                  </button>
+                ) : undefined
+              }
+            />
+          )}
+          {openPanel === "filter" && filterPanel}
+          {openPanel === "favorites" && (
+            <FavoritesList
+              favorites={favoritesList}
+              facilities={facilityFavorites}
+              onSelect={handleFavoriteSelect}
+              onSelectFacility={handleFacilityFavoriteSelect}
+            />
+          )}
+          {openPanel === "browse" && (
+            <MapBrowsePanel
+              items={browseItems}
+              empty={browseEmpty}
+              outsideCount={outsideCount}
+              onShowAll={handleShowAll}
+              onSelect={moveAndOpenPopup}
+              onClose={menu.closeAndRestoreFocus}
+            />
+          )}
+        </MapMenuPanel>
+      )}
 
       <div
         className="ku-attribution"
         data-hidden={
-          isMobile && (openPanel !== null || Boolean(selectedBuilding))
+          isMobile &&
+          ((openPanel !== null && !filterSheetOpen) ||
+            Boolean(selectedBuilding))
         }
       >
         <a
@@ -1509,7 +1511,7 @@ export default function Map() {
       <div
         className="ku-map-corner"
         data-panel-open={Boolean(selectedBuilding)}
-        data-overlay-open={openPanel !== null}
+        data-overlay-open={openPanel !== null && !filterSheetOpen}
         data-popup-open={popupOpen}
       >
         <SlopeLegend show={showSlope} />
