@@ -1,5 +1,6 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import { Star } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { useFavorites } from "@/lib/favorites";
@@ -29,7 +30,14 @@ export default function FacilityStar({
       type="button"
       aria-pressed={active}
       aria-label={`${name} ${t("favorites")}`}
-      onClick={() => toggleFacility(id, building)}
+      onClick={({ currentTarget }) => {
+        flushSync(() => toggleFacility(id, building));
+        // 즐겨찾기만 보는 중에 빼면 핀과 함께 이 버튼도 사라진다. 초점이 문서로 떨어지지 않게 지도로 옮긴다
+        if (!currentTarget.isConnected)
+          document
+            .querySelector<HTMLElement>(".leaflet-container")
+            ?.focus({ preventScroll: true });
+      }}
     >
       <Star
         size={size}

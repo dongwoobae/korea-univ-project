@@ -52,6 +52,7 @@ export default function SidePanel({
   const favorites = useFavorites();
   const { toggleBuilding } = useFavoriteActions();
   const facilityIds = facilities.map(({ id }) => id);
+  const isFavorite = isBuildingFavorite(favorites, buildingId, facilityIds);
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" ? isCompactViewport() : false,
   );
@@ -277,7 +278,9 @@ export default function SidePanel({
           lang={lang}
           isSpeaking={isSpeaking}
           loading={loading}
-          isFavorite={isBuildingFavorite(favorites, buildingId, facilityIds)}
+          isFavorite={isFavorite}
+          // 이 건물의 시설을 알아야 뺄 때 함께 뺀다. 모르고 빼면 시설만 남는다
+          favoriteDisabled={loading || (isFavorite && errors.facilities)}
           onTts={handleTts}
           // 사이트 키가 없으면 버튼을 숨긴다 — 배포와 환경 변수 등록 순서가 어긋나도 실패하는 버튼이 보이지 않는다.
           onRequestFacility={

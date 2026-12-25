@@ -80,7 +80,14 @@ test.describe("시설 담기", () => {
     }) => {
       await openMap(page, size);
       await openElevator(page);
-      const before = [await mapPlace(page), await popup(page).boundingBox()];
+      const places = async () => {
+        const box = (await popup(page).boundingBox())!;
+        return [
+          ...(await mapPlace(page)),
+          ...[box.x, box.y, box.width, box.height].map(Math.round),
+        ];
+      };
+      const before = await places();
       await star(popup(page)).click();
       await expect(star(popup(page))).toHaveAttribute("aria-pressed", "true");
       await expect(page.locator(".ku-toast")).toContainText(
@@ -88,9 +95,7 @@ test.describe("시설 담기", () => {
       );
       // Leaflet이 정보창 자리로 지도를 옮기면 0.25초 안에 움직인다
       await page.waitForTimeout(300);
-      expect([await mapPlace(page), await popup(page).boundingBox()]).toEqual(
-        before,
-      );
+      expect(await places()).toEqual(before);
 
       await page.reload();
       await ready(page);
@@ -144,6 +149,26 @@ test.describe("시설 담기", () => {
       "중앙도서관의 시설 1곳도 함께 뺐어요",
     );
   });
+});
+
+test("건물의 시설을 받지 못하면 건물을 뺄 수 없다. 시설만 남지 않는다", async ({
+  page,
+}) => {
+  await seed(page);
+  await installMockBackend(page, { expandMapMenu: false });
+  await page.route("**/rest/v1/building_facilities*", (route) =>
+    route.fulfill({ status: 500, body: "{}" }),
+  );
+  await page.setViewportSize(MOBILE);
+  await page.goto("/");
+  await ready(page);
+  await menuButton(page, /^즐겨찾기/).click();
+  await list(page).getByRole("button", { name: "중앙도서관" }).click();
+  const panel = page.locator(".ku-side-panel");
+  await expect(panel).toContainText("다시 시도");
+  await expect(
+    panel.getByRole("button", { name: "즐겨찾기 해제" }),
+  ).toBeDisabled();
 });
 
 test.describe("목록", () => {
@@ -354,14 +379,20 @@ test.describe("즐겨찾기만 보기", () => {
     });
     await expect(detail).toBeVisible();
     await expect(outline(page, 1)).not.toHaveAttribute("stroke", GRAY);
+    // 모드를 바꾸면 건물 층을 새로 만든다. 새 도형도 닫을 때 돌아와야 한다
+    await menuButton(page, /다크/).click();
+    await expect(outline(page, 1)).not.toHaveAttribute("stroke", GRAY);
     await detail.getByRole("button", { name: "닫기" }).first().click();
     await expect(outline(page, 1)).toHaveAttribute("stroke", GRAY);
 
     await mapButton(page, "경사도").click();
     await expect(page.locator(".ku-slope-legend")).toBeVisible();
     await expect(bar(page)).toBeVisible();
-    await exit(page).click();
+    // 키보드로 끝내면 초점이 사라진 버튼 대신 즐겨찾기로 간다
+    await exit(page).focus();
+    await page.keyboard.press("Enter");
     await expect(page.locator(".ku-slope-legend")).toHaveCount(0);
+    await expect(menuButton(page, /^즐겨찾기/)).toBeFocused();
   });
 
   test("필터는 모두 꺼져 보이고, 하나를 켜면 보기가 끝나며 그것만 켜진다", async ({
@@ -410,9 +441,11 @@ test.describe("즐겨찾기만 보기", () => {
       "false",
     );
     await pin(page, "f-installed").click();
-    await star(popup(page)).click();
+    await star(popup(page)).focus();
+    await page.keyboard.press("Enter");
     await expect(bar(page)).toHaveCount(0);
     await expect(popup(page)).toHaveCount(0);
+    await expect(page.locator("body")).not.toBeFocused();
     await expect(quick(page, "엘리베이터")).toHaveAttribute(
       "aria-pressed",
       "true",

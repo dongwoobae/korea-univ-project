@@ -108,6 +108,13 @@ describe("저장", () => {
     expect(readFavorites().buildings).toEqual([main]);
   });
 
+  it("바꾸지 않은 쪽은 다시 쓰지 않아, 읽지 못한 값도 그대로 남는다", () => {
+    localStorage.setItem("ku_favorites", "{깨짐");
+    updateFavorites((state) => toggleFacility(state, "a", null));
+    expect(localStorage.getItem("ku_favorites")).toBe("{깨짐");
+    expect(localStorage.getItem("ku_facility_favorites")).toBe('["a"]');
+  });
+
   it("다른 탭이 담은 것을 지우지 않는다", () => {
     updateFavorites((state) => toggleFacility(state, "a", null));
     // 다른 탭이 저장한 값은 이 탭의 메모리에 없다

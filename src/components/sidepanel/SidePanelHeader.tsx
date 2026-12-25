@@ -11,6 +11,7 @@ interface SidePanelHeaderProps {
   isSpeaking: boolean;
   loading: boolean;
   isFavorite: boolean;
+  favoriteDisabled: boolean;
   onTts: () => void;
   onRequestFacility?: () => void;
   onToggleFavorite: () => void;
@@ -26,6 +27,7 @@ export default function SidePanelHeader({
   isSpeaking,
   loading,
   isFavorite,
+  favoriteDisabled,
   onTts,
   onRequestFacility,
   onToggleFavorite,
@@ -86,8 +88,7 @@ export default function SidePanelHeader({
           className="ku-side-action ku-side-action--favorite ku-side-action--icon"
           type="button"
           onClick={onToggleFavorite}
-          // 이 건물의 시설을 알아야 뺄 때 함께 뺀다
-          disabled={loading}
+          disabled={favoriteDisabled}
           aria-label={isFavorite ? t("removeFavorite") : t("addFavorite")}
           aria-pressed={isFavorite}
         >

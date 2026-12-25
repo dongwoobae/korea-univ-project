@@ -30,7 +30,7 @@ export default function FavoritesOnlyBar({
     >
       <div className="ku-favorites-only">
         <Star size={15} fill="currentColor" aria-hidden="true" />
-        <span role="status">{t("favoritesOnlyStatus")}</span>
+        <span>{t("favoritesOnlyStatus")}</span>
         <button
           type="button"
           onClick={onExit}

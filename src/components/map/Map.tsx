@@ -744,6 +744,8 @@ export default function Map() {
   function onEachFeature(feature: BuildingFeature, layer: L.Polygon) {
     const bId = feature.properties.id;
     layerMapRef.current[bId] = layer;
+    // 상세를 연 채 모드나 지도를 바꾸면 층이 새로 생긴다. 옛 층을 잡고 있으면 닫을 때 새 도형의 강조가 남는다
+    if (activeBuildingIdRef.current === bId) activeLayerRef.current = layer;
     featureMapRef.current[bId] = feature;
     const label = localizedValue(
       feature.properties.name,
@@ -1118,6 +1120,13 @@ export default function Map() {
     fitAll(bounds);
   }
 
+  /** 끝내기 버튼은 누르면 사라져 초점을 즐겨찾기 버튼에 돌려준다. 펼친 메뉴에는 그 버튼이 없어 지도로 간다 */
+  function exitOnlyFavorites() {
+    cancelPopupRequest();
+    flushSync(() => dispatchFilters({ type: "exitFavorites" }));
+    if (mapRef.current) focusBack(menu.triggerOf("favorites"), mapRef.current);
+  }
+
   function changeZoom(step: 1 | -1) {
     cancelPopupRequest();
     if (step > 0) mapRef.current?.zoomIn();
@@ -1412,13 +1421,17 @@ export default function Map() {
         </div>
       )}
 
+      {/* 낭독기는 글과 함께 생긴 알림 자리를 읽지 않을 때가 있어 자리는 늘 둔다 */}
+      <span className="ku-visually-hidden" role="status">
+        {favoritesOnly ? t("favoritesOnlyStatus") : ""}
+      </span>
       {favoritesOnly && (
         <FavoritesOnlyBar
           layout={layout}
           panelOpen={openPanel !== null}
           detailOpen={Boolean(selectedBuilding)}
           hidden={quickBarHidden}
-          onExit={toggleOnlyFavorites}
+          onExit={exitOnlyFavorites}
         />
       )}
       {quickBarReady && !favoritesOnly && (

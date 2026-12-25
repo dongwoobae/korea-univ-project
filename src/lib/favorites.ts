@@ -55,12 +55,13 @@ export function toggleBuilding(
       removed: 0,
     };
   const kept = state.facilityIds.filter((id) => !facilityIds.includes(id));
+  const removed = state.facilityIds.length - kept.length;
   return {
     state: {
       buildings: state.buildings.filter(({ id }) => id !== building.id),
-      facilityIds: kept,
+      facilityIds: removed > 0 ? kept : state.facilityIds,
     },
-    removed: state.facilityIds.length - kept.length,
+    removed,
   };
 }
 
@@ -117,17 +118,27 @@ export function readFavorites(): FavoritesState {
   return snapshot!.state;
 }
 
+/** 바뀐 쪽만 다시 쓴다. 읽지 못해 빈 목록으로 보인 값을 빈 목록으로 덮지 않는다 */
 export function updateFavorites(
   change: (state: FavoritesState) => FavoritesState,
 ) {
-  const next = change(readFavorites());
+  const state = readFavorites();
+  const before = readRaw();
+  const next = change(state);
   const raw: Raw = [
-    JSON.stringify(next.buildings),
-    JSON.stringify(next.facilityIds),
+    next.buildings === state.buildings
+      ? before[0]
+      : JSON.stringify(next.buildings),
+    next.facilityIds === state.facilityIds
+      ? before[1]
+      : JSON.stringify(next.facilityIds),
   ];
   try {
-    localStorage.setItem(BUILDINGS_KEY, raw[0]!);
-    localStorage.setItem(FACILITIES_KEY, raw[1]!);
+    [BUILDINGS_KEY, FACILITIES_KEY].forEach((key, index) => {
+      const value = raw[index];
+      if (value !== null && (unsaved || value !== before[index]))
+        localStorage.setItem(key, value);
+    });
     unsaved = null;
   } catch {
     unsaved = raw;
