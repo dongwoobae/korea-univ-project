@@ -320,6 +320,20 @@ test.describe("즐겨찾기만 보기", () => {
         page.locator('.leaflet-overlay-pane path[stroke-dasharray="5 4"]'),
       ).toHaveCount(0);
       await expect(page.getByRole("button", { name: "안암역" })).toHaveCount(0);
+      // 시설이 건물 어디에 있든 이름이 마커 위에 그려진다
+      expect(
+        await page.evaluate(() => {
+          const layer = (name: string) =>
+            Number(
+              getComputedStyle(document.querySelector(`.leaflet-${name}-pane`)!)
+                .zIndex,
+            );
+          return (
+            layer("buildingLabels") > layer("marker") &&
+            layer("buildingLabels") < layer("popup")
+          );
+        }),
+      ).toBe(true);
       // 핀이 건물 가운데에 서도 이름을 가리지 않는다
       const nameBox = (await label(page, "중앙도서관").boundingBox())!;
       const pinBox = (await pin(page, "f-building").boundingBox())!;

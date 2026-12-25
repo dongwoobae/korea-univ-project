@@ -1538,13 +1538,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 시설 하나. 보이는 것은 24px 원이고 누를 자리는 44px이다. 가운데가 좌표다
+/* 시설 하나. 보이는 것은 24px 원이고, 상자(누를 자리)는 44px을 기본으로 mapMarkerLayout.ts의 touchSizes가 정한다. 가운데가 좌표다
    (docs/specs/2026-12-24-ux-remaining-design.md 5장) */
 .ku-facility-marker {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
 }
 .ku-facility-marker .ku-marker-shape {
   display: grid;
@@ -2241,6 +2239,10 @@
   font-weight: 800;
 }
 
+/* 즐겨찾기만 볼 때는 이름이 먼저다. 마커(600) 위, 정보창(700) 아래로 올린다 */
+.ku-map-shell[data-favorites-only="true"] .leaflet-buildingLabels-pane {
+  z-index: 620 !important;
+}
 /* 담은 시설의 핀은 대개 건물 가운데에 선다. 이름을 핀 아래로 내린다. Leaflet은 자리를 transform으로 잡아 여백이 섞이지 않는다 */
 .ku-building-label--favorite {
   margin-top: 22px;

@@ -104,8 +104,96 @@ test("보이는 원보다 넓은 44px 자리에서 눌린다", async ({ page }) 
   await quick(page, "경사로").click();
   await expect(pin(page, "f-installed")).toBeVisible();
   const { centerX, centerY } = await box(page, "f-installed");
+  const touch = (await page
+    .locator(".ku-facility-marker")
+    .first()
+    .boundingBox())!;
+  expect([touch.width, touch.height]).toEqual([44, 44]);
   await page.mouse.click(centerX + 20, centerY - 20);
   await expect(popup(page)).toContainText("중앙광장 경사로");
+});
+
+/** 확대 18에서 가로로 약 28px 떨어진 경사로 둘. 이 확대부터는 묶지 않는다 */
+async function openNeighbors(page: Page) {
+  await openMap(page, (state) => {
+    const ramp = state.facilities.find(({ id }) => id === "f-installed")!;
+    state.facilities = [
+      ramp,
+      { ...ramp, id: "f-beside", name: "옆 경사로", lng: 127.03265 },
+    ];
+  });
+  await quick(page, "경사로").click();
+  await page.getByTestId("facility-marker-cluster").click();
+  await expect(pin(page, "f-beside")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const gap =
+        (await box(page, "f-beside")).centerX -
+        (await box(page, "f-installed")).centerX;
+      return gap > 24 && gap < 34;
+    })
+    .toBe(true);
+}
+
+const marker = (page: Page, id: string) =>
+  page.locator(".ku-facility-marker", { has: pin(page, id) });
+
+test("가까운 두 시설은 보이는 원 어디를 눌러도 제 정보창이 열린다", async ({
+  page,
+}) => {
+  await openNeighbors(page);
+  for (const [id, toward, name] of [
+    ["f-installed", 10, "중앙광장 경사로"],
+    ["f-beside", -10, "옆 경사로"],
+  ] as const) {
+    const { centerX, centerY } = await box(page, id);
+    await page.mouse.click(centerX + toward, centerY);
+    await expect(popup(page)).toContainText(name);
+    await page.keyboard.press("Escape");
+    await expect(popup(page)).toHaveCount(0);
+  }
+});
+
+test("정보창이 열린 채 누를 자리가 바뀌어도 핀으로 남는다", async ({
+  page,
+}) => {
+  await openNeighbors(page);
+  await pin(page, "f-installed").click();
+  await expect(marker(page, "f-installed")).toHaveClass(/ku-marker--open/);
+  const narrow = (await marker(page, "f-installed").boundingBox())!.width;
+  expect(narrow).toBeLessThan(44);
+  // 확대하면 이웃과 멀어져 누를 자리가 넓어지고, 아이콘을 갈아 끼운다
+  await page.getByRole("button", { name: "확대", exact: true }).click();
+  await expect
+    .poll(async () => (await marker(page, "f-installed").boundingBox())!.width)
+    .toBe(44);
+  await expect(popup(page)).toBeVisible();
+  await expect(marker(page, "f-installed")).toHaveClass(/ku-marker--open/);
+});
+
+test("화면 오른쪽 끝에 걸친 시설에 키보드 초점이 가면 다 보이게 지도가 움직인다", async ({
+  page,
+}) => {
+  await openNeighbors(page);
+  const { centerX, centerY } = await box(page, "f-installed");
+  // 원의 가운데가 화면 끝 5px 앞에 오도록 지도를 민다
+  await page.mouse.move(300, 600);
+  await page.mouse.down();
+  await page.mouse.move(300 + (1275 - centerX), 600 + (150 - centerY), {
+    steps: 12,
+  });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await expect
+    .poll(async () => Math.round((await box(page, "f-installed")).centerX))
+    .toBeGreaterThan(1268);
+  await marker(page, "f-installed").focus();
+  await expect
+    .poll(async () => {
+      const { centerX, width } = await box(page, "f-installed");
+      return centerX + width / 2;
+    })
+    .toBeLessThanOrEqual(1280);
 });
 
 test("44px 넘게 떨어진 시설은 묶지 않는다", async ({ page }) => {
