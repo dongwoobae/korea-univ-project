@@ -30,16 +30,21 @@ const subwayIcon = (name: string, showLabel: boolean) => {
 interface SubwayMarkersProps {
   lang: LangCode;
   zoom: number;
+  /** 있으면 이 역만 보인다. 참조가 바뀌면 memo가 깨진다 */
+  onlyIds: ReadonlySet<number> | null;
   onSelect: (
     station: { id: number; name: string },
     byKeyboard: boolean,
   ) => void;
 }
 
-function SubwayMarkers({ lang, zoom, onSelect }: SubwayMarkersProps) {
+function SubwayMarkers({ lang, zoom, onlyIds, onSelect }: SubwayMarkersProps) {
+  const stations = onlyIds
+    ? SUBWAY_STATIONS.filter(({ id }) => onlyIds.has(id))
+    : SUBWAY_STATIONS;
   return (
     <>
-      {SUBWAY_STATIONS.map((s) => {
+      {stations.map((s) => {
         const displayName = stationName(s.id, lang) ?? s.name;
         return (
           <MapMarker

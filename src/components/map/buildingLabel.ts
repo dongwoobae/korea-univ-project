@@ -7,11 +7,13 @@ export const BUILDING_LABEL_MIN_ZOOM = 17;
 
 export const LABEL_HOVERED_CLASS = "ku-building-label--hovered";
 export const LABEL_SELECTED_CLASS = "ku-building-label--selected";
+export const LABEL_FAVORITE_CLASS = "ku-building-label--favorite";
 
 /** 보임·모양은 CSS(map-ui.css)가 정한다. 마우스 올림 강조는 이름이 보이는 확대에서만 보인다 */
 export function setBuildingLabelEmphasis(
   tooltip: Tooltip | undefined,
-  state: { hovered: boolean; selected: boolean },
+  /** `favorite`는 즐겨찾기만 보는 동안의 담은 건물이다 */
+  state: { hovered: boolean; selected: boolean; favorite: boolean },
 ) {
   const element = tooltip?.getElement();
   if (!tooltip || !element) return;
@@ -19,6 +21,7 @@ export function setBuildingLabelEmphasis(
   for (const [name, on] of [
     [LABEL_HOVERED_CLASS, state.hovered],
     [LABEL_SELECTED_CLASS, state.selected],
+    [LABEL_FAVORITE_CLASS, state.favorite],
   ] as const) {
     if (element.classList.contains(name) === on) continue;
     element.classList.toggle(name, on);

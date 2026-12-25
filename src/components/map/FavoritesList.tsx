@@ -9,10 +9,15 @@ import { MENU_PANEL_ID } from "./mapMenu";
 /** 여닫음은 부모가 정한다. 비어 있으면 초점을 받을 곳이 뿌리뿐이라 `tabIndex={-1}`(설계 5.4) */
 export default function FavoritesList({
   rows,
+  onlyFavorites,
+  onToggleOnlyFavorites,
   onSelectBuilding,
   onSelectFacility,
 }: {
   rows: FavoriteRow[];
+  /** 지도에 담은 것만 보는 중인지 */
+  onlyFavorites: boolean;
+  onToggleOnlyFavorites: () => void;
   onSelectBuilding: (building: Favorite) => void;
   onSelectFacility: (favorite: FavoriteFacility) => void;
 }) {
@@ -26,8 +31,19 @@ export default function FavoritesList({
       tabIndex={-1}
     >
       <div className="ku-favorites-title">
-        {t("favorites")}
-        {rows.length > 0 ? ` (${rows.length})` : ""}
+        <span>
+          {t("favorites")}
+          {rows.length > 0 ? ` (${rows.length})` : ""}
+        </span>
+        {rows.length > 0 && (
+          <button
+            type="button"
+            aria-pressed={onlyFavorites}
+            onClick={onToggleOnlyFavorites}
+          >
+            {t("favoritesOnly")}
+          </button>
+        )}
       </div>
       {rows.length === 0 ? (
         <div className="ku-favorites-empty">{t("noFavorites")}</div>

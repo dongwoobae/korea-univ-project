@@ -148,8 +148,8 @@ const FacilityPopup = memo(function FacilityPopup({
 });
 
 interface FacilityMarkersProps {
+  /** 보일 시설만 */
   facilities: MapFacility[];
-  activeTypes: Record<string, boolean>;
   zoom: number;
   /** 참조가 바뀌면 memo가 깨진다. setState를 그대로 넘긴다 */
   onHover: (key: string | null) => void;
@@ -158,7 +158,6 @@ interface FacilityMarkersProps {
 
 function FacilityMarkers({
   facilities,
-  activeTypes,
   zoom,
   onHover,
   onOpen,
@@ -166,15 +165,12 @@ function FacilityMarkers({
   const { lang } = useLanguage();
   const map = useMap();
   const { types } = useFacilityTypes();
-  const visibleFacilities = facilities.filter(
-    (facility) => activeTypes[facility.facility_types?.code ?? ""],
-  );
   const groups =
     zoom < 18
-      ? groupByPixelGrid(visibleFacilities, (facility) =>
+      ? groupByPixelGrid(facilities, (facility) =>
           map.project(L.latLng(facility.lat!, facility.lng!), zoom),
         )
-      : visibleFacilities.map((facility) => [facility]);
+      : facilities.map((facility) => [facility]);
 
   return (
     <>
