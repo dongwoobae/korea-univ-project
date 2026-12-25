@@ -139,7 +139,7 @@ export default function FilterPanel({
         {facilityTypes.length === 0 ? (
           <EmptyNotice {...empty} />
         ) : (
-          <div className="ku-facility-tiles">
+          <div className="ku-facility-tiles" data-guide="facilities">
             {facilityTypes.map((type) => (
               <FacilityChip
                 key={type.code}

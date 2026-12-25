@@ -14,6 +14,7 @@ import {
 import L from "leaflet";
 import {
   ChevronsLeft,
+  CircleQuestionMark,
   LocateFixed,
   Map as MapIcon,
   Minus,
@@ -41,8 +42,8 @@ import { useLanguage } from "@/lib/LanguageContext";
 import SearchControl from "./SearchControl";
 import FilterPanel from "./FilterPanel";
 import FilterSheet from "./FilterSheet";
-import FilterTip, { type TipStep } from "./FilterTip";
-import { readFilterTipSeen } from "./filterTipSeen";
+import FirstVisitGuide from "./FirstVisitGuide";
+import { guideBuilding } from "./guide";
 import FacilityResults, { type FacilityResultGroup } from "./FacilityResults";
 import { facilityPlace, facilityPlaceLabel } from "./facilityDisplay";
 import FeedbackButton from "./FeedbackButton";
@@ -82,6 +83,7 @@ import MapMenuPanel from "./MapMenuPanel";
 import type { MenuPanel } from "./mapMenu";
 import MapMarker from "./MapMarker";
 import { stationName } from "./subwayStations";
+import { useFirstVisitGuide } from "./useFirstVisitGuide";
 import { useMapEscape } from "./useMapEscape";
 import { useMapMenu } from "./useMapMenu";
 import MapViewportObserver, {
@@ -416,9 +418,6 @@ export default function Map() {
   const [facilityFavoriteIds, setFacilityFavoriteIds] = useState(
     readFacilityFavorites,
   );
-  const [tipStep, setTipStep] = useState<TipStep | null>(() =>
-    readFilterTipSeen() ? null : "filter",
-  );
   const [searchQuery, setSearchQuery] = useState("");
   const menu = useMapMenu(isMobile);
   const { dismiss: dismissMenu, handleBreakpoint } = menu;
@@ -553,6 +552,12 @@ export default function Map() {
   // isMobile을 ref로도 관리 — onEachFeature 클로저에서 항상 최신값 참조
   const isMobileRef = useRef(isMobile);
   const closePanelTimerRef = useRef<number | null>(null);
+  /** 가이드가 건물을 열기 전의 자리 */
+  const guideReturnRef = useRef<{
+    center: L.LatLng;
+    zoom: number;
+    moving: boolean;
+  } | null>(null);
   /** 상세를 닫을 때 돌아갈 곳. 닫힌 뒤에야 그려지는 버튼이 있어 그때 읽는다 */
   const detailOpenerRef = useRef<() => Element | null>(() => null);
   // 툴팁 좌표는 mousemove마다 바뀌므로 React state 대신 DOM을 직접 갱신
@@ -631,7 +636,6 @@ export default function Map() {
       const opener = document.activeElement;
       detailOpenerRef.current = () => opener;
       setSelectedBuilding(building);
-      setTipStep(null);
       dismissMenu();
     },
     [dismissMenu],
@@ -938,13 +942,55 @@ export default function Map() {
     );
   }
 
-  function confirmTip() {
-    setTipStep((step) => (step === "filter" ? "building" : null));
+  const buildingToShow = useMemo(
+    () => guideBuilding((geoData?.features ?? []) as BuildingFeature[]),
+    [geoData],
+  );
+  const guide = useFirstVisitGuide({
+    ready: !loadingMap,
+    // 등록 요청 버튼은 사이트 키가 있어야 나온다(SidePanel)
+    canRequest: Boolean(
+      buildingToShow && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
+    ),
+    openBuilding() {
+      const map = mapRef.current;
+      if (!map || !buildingToShow) return;
+      const place = {
+        center: map.getCenter(),
+        zoom: map.getZoom(),
+        moving: true,
+      };
+      guideReturnRef.current = place;
+      map.once("moveend", () => {
+        place.moving = false;
+      });
+      const { id, name } = buildingToShow.properties;
+      handleSelectById(id, name);
+    },
+    closeBuilding() {
+      handleClosePanel();
+      const map = mapRef.current;
+      const place = guideReturnRef.current;
+      if (!map || !place) return;
+      const goBack = () =>
+        map.setView(place.center, place.zoom, { animate: true });
+      // Leaflet은 확대가 움직이는 사이의 setView를 버린다
+      if (place.moving) map.once("moveend", goBack);
+      else goBack();
+    },
+  });
+
+  function replayGuide() {
+    cancelPopupRequest();
+    mapRef.current?.closePopup();
+    if (selectedBuilding) handleClosePanel();
+    // 누른 버튼은 필터 창과 함께 사라진다. 끝난 뒤 돌아갈 초점을 필터 버튼에 먼저 둔다
+    menu.closeAndRestoreFocus();
+    guide.start();
   }
 
   function toggleMenuPanel(panel: MenuPanel) {
     if (panel === "favorites") setFavoritesList(loadFavoritesFromStorage());
-    if (panel === "filter" && tipStep === "filter") confirmTip();
     menu.toggle(panel);
   }
 
@@ -1127,6 +1173,12 @@ export default function Map() {
       }
     />
   );
+  const guideReplay = (
+    <button className="ku-guide-replay" type="button" onClick={replayGuide}>
+      <CircleQuestionMark size={15} aria-hidden="true" />
+      {t("guideReplay")}
+    </button>
+  );
   const searchProps = {
     geoData,
     landmarks,
@@ -1305,6 +1357,7 @@ export default function Map() {
           />
           <div className="ku-home-panel-body">
             {filterPanel}
+            {guideReplay}
             {statuses.facilities === "ready" && (
               <FacilityResults
                 groups={resultGroups}
@@ -1383,20 +1436,12 @@ export default function Map() {
               </div>
             )
           }
+          footer={guideReplay}
           onClose={menu.closeAndRestoreFocus}
         >
           {filterPanel}
         </FilterSheet>
       )}
-
-      {layout === "bar" &&
-        tipStep &&
-        !loadingMap &&
-        !openPanel &&
-        !popupOpen &&
-        !selectedBuilding && (
-          <FilterTip step={tipStep} onConfirm={confirmTip} />
-        )}
 
       {layout !== "expanded" && openPanel && !filterSheetOpen && (
         <MapMenuPanel
@@ -1423,7 +1468,12 @@ export default function Map() {
               }
             />
           )}
-          {openPanel === "filter" && filterPanel}
+          {openPanel === "filter" && (
+            <>
+              {filterPanel}
+              {guideReplay}
+            </>
+          )}
           {openPanel === "favorites" && (
             <FavoritesList
               favorites={favoritesList}
@@ -1637,6 +1687,16 @@ export default function Map() {
             stationName(selectedBuilding.id, lang) ?? selectedBuilding.name
           }
           onClose={handleClosePanel}
+        />
+      )}
+      {guide.step && (
+        <FirstVisitGuide
+          step={guide.step}
+          index={guide.index}
+          total={guide.total}
+          layout={layout}
+          onNext={guide.next}
+          onClose={guide.end}
         />
       )}
       {toast && (

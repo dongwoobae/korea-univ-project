@@ -73,6 +73,7 @@ export default function MapMenuNav({
             aria-label={count > 0 ? `${label} (${count})` : label}
             aria-expanded={openPanel === panel}
             aria-controls={MENU_PANEL_ID[panel]}
+            data-guide={panel === "filter" ? "filter" : undefined}
             onClick={() => onToggle(panel)}
           >
             <Icon size={20} aria-hidden="true" />

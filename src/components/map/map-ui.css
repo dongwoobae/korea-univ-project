@@ -17,7 +17,6 @@
   --ku-switch-off: #c9c9c9;
   --ku-bubble: #262626;
   --ku-bubble-text: #fff;
-  --ku-bubble-strong: #f9a3b8;
   --ku-round-panel: 14px;
   --ku-round-tile: 9px;
   position: relative;
@@ -35,7 +34,6 @@
   --ku-switch-off: #55504c;
   --ku-bubble: #f2f2f2;
   --ku-bubble-text: #1c1917;
-  --ku-bubble-strong: #b80f3f;
 }
 
 /* 다크 타일의 땅(#0e0e0e)과 건물(#393939)에서 3:1을 지키는 어두운 회색이다. 위성은 다크 모드여도 흰 테두리를 둔다
@@ -644,7 +642,6 @@
 /* 보이는 크기는 시안대로 두고 누를 수 있는 자리만 44px로 넓힌다 */
 .ku-facility-pill::after,
 .ku-filter-sheet :is(.ku-campus-chip, .ku-filter-all)::after,
-.ku-filter-tip button::after,
 .ku-segmented button::after,
 .ku-switch::before {
   position: absolute;
@@ -785,7 +782,7 @@
   color: var(--ku-star);
 }
 
-/* 모바일 필터 창과 첫 방문 말풍선(docs/specs/2026-12-23-ux-mockup-match-design.md 3장). 어두운 막은 언어
+/* 모바일 필터 창(docs/specs/2026-12-23-ux-mockup-match-design.md 3장). 어두운 막은 언어
    버튼까지 덮는다 */
 .ku-sheet-backdrop {
   position: absolute;
@@ -993,64 +990,168 @@
 :root[data-theme="dark"] .ku-segmented button[aria-pressed="true"] {
   background: #4a4643;
 }
-.ku-filter-tip {
-  /* 꼬리가 다섯 칸 메뉴의 둘째 칸(필터) 가운데를 가리킨다 */
-  --tip-left: max(12px, calc(30vw - 100px));
+/* 첫 방문 가이드(docs/specs/2026-12-24-ux-remaining-design.md 4장). 상세(1200)와 불러오는 막(2000) 위, 모달(3000) 아래다.
+   뿌리가 화면을 다 덮어, 막이 뚫린 자리의 버튼도 안내 중에는 눌리지 않는다 */
+.ku-guide {
   position: absolute;
-  z-index: 1101;
-  bottom: calc(var(--ku-menu-bar-height) + 8px);
-  left: var(--tip-left);
+  z-index: 2500;
+  inset: 0;
+  overflow: hidden;
+}
+.ku-guide-shade {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: rgba(0, 0, 0, 0.62);
+}
+.ku-guide-card {
+  position: absolute;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  width: calc(250px * var(--ku-fs, 1));
-  max-width: calc(100vw - 78px);
-  gap: 8px;
-  padding: 12px 14px 11px;
-  border-radius: 12px;
-  color: var(--ku-bubble-text);
-  background: var(--ku-bubble);
+  width: calc(280px * var(--ku-fs, 1));
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  border-radius: 14px;
+  color: var(--ku-text-1);
+  background: var(--ku-surface);
   box-shadow: var(--ku-shadow-overlay);
+  transition: opacity 0.15s ease;
 }
-.ku-filter-tip::after {
+/* 대상이 제자리에 설 때까지 감춘다. visibility로 숨기면 카드 안의 초점을 잃는다 */
+.ku-guide-card[data-shown="false"] {
+  opacity: 0;
+}
+.ku-guide-card[data-centered="true"] {
+  inset: 0;
+  height: fit-content;
+  margin: auto;
+}
+.ku-guide-card[data-side]::before {
   position: absolute;
-  top: 100%;
-  left: calc(30vw - var(--tip-left) - 9px);
-  border: 9px solid transparent;
-  border-top-color: var(--ku-bubble);
-  border-bottom: 0;
+  width: 14px;
+  height: 14px;
+  background: var(--ku-surface);
+  transform: rotate(45deg);
   content: "";
 }
-/* 건물 안내는 가리킬 버튼이 없다 */
-.ku-filter-tip[data-step="building"]::after {
-  display: none;
+.ku-guide-card:is([data-side="left"], [data-side="right"])::before {
+  top: calc(var(--ku-guide-tail) - 7px);
 }
-.ku-filter-tip p {
-  align-self: stretch;
+.ku-guide-card:is([data-side="above"], [data-side="below"])::before {
+  left: calc(var(--ku-guide-tail) - 7px);
+}
+.ku-guide-card[data-side="left"]::before {
+  right: -5px;
+}
+.ku-guide-card[data-side="right"]::before {
+  left: -5px;
+}
+.ku-guide-card[data-side="above"]::before {
+  bottom: -5px;
+}
+.ku-guide-card[data-side="below"]::before {
+  top: -5px;
+}
+.ku-guide-copy {
+  min-height: 0;
+  padding: 14px 16px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ku-guide-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ku-text-2);
+  font-size: calc(12px * var(--ku-fs, 1));
+}
+.ku-guide-dots {
+  display: flex;
+  gap: 4px;
+}
+.ku-guide-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ku-switch-off);
+}
+.ku-guide-dots span[data-current="true"] {
+  width: 16px;
+  background: var(--ku-accent-border);
+}
+.ku-guide-copy h2 {
+  margin-top: 9px;
+  font-size: calc(16px * var(--ku-fs, 1));
+  font-weight: 700;
+  line-height: 1.35;
+}
+/* 읽을 곳을 알리려고 스크립트가 주는 초점이다 */
+.ku-guide-copy h2:focus {
+  outline: 0;
+  box-shadow: none !important;
+}
+.ku-guide-copy p {
+  margin-top: 5px;
+  color: var(--ku-text-2);
   font-size: calc(13px * var(--ku-fs, 1));
-  font-weight: 500;
   line-height: 1.55;
-  white-space: pre-line;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
-.ku-filter-tip strong {
-  color: var(--ku-bubble-strong);
+.ku-guide-scale {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  color: var(--ku-text-2);
+  font-size: calc(11px * var(--ku-fs, 1));
+}
+.ku-guide-scale-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+}
+.ku-guide-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px 12px;
+}
+.ku-guide-actions button {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--ku-round-tile);
+  cursor: pointer;
+  font-size: calc(13.5px * var(--ku-fs, 1));
   font-weight: 700;
 }
-.ku-filter-tip button {
-  position: relative;
-  min-width: 47px;
-  min-height: 27px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 8px;
+.ku-guide-actions .ku-guide-skip {
+  padding: 0 4px;
+  color: var(--ku-text-2);
+  background: transparent;
+  font-weight: 500;
+}
+.ku-guide-actions .ku-guide-next {
+  margin-left: auto;
   color: #fff;
   background: var(--ku-accent);
+}
+.ku-guide-replay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  gap: 6px;
+  border: 0;
+  color: var(--ku-text-2);
+  background: transparent;
   cursor: pointer;
   font-size: calc(12.5px * var(--ku-fs, 1));
-  font-weight: 700;
-}
-.ku-filter-tip button::after {
-  inset: -9px;
+  font-weight: 600;
 }
 
 /* 마커에 마우스를 올리면 뜨는 이름표. 반경은 globals.css가 !important로 --ku-radius에 묶는다 */

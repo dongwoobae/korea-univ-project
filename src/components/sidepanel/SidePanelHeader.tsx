@@ -69,6 +69,7 @@ export default function SidePanelHeader({
         {onRequestFacility && (
           <button
             className="ku-side-action"
+            data-guide="request"
             type="button"
             onClick={onRequestFacility}
             disabled={loading}

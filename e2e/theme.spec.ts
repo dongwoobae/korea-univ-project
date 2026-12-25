@@ -272,6 +272,25 @@ test.describe("시설 버튼의 색", () => {
     });
 });
 
+// docs/specs/2026-12-24-ux-remaining-design.md 4장
+test.describe("첫 방문 가이드의 글자", () => {
+  for (const theme of ["dark", undefined] as const)
+    test(`${theme ?? "light"}에서 읽힌다`, async ({ page }) => {
+      // 테마를 저장한 브라우저에는 저절로 뜨지 않는다
+      await installMockBackend(page, { theme });
+      await page.goto("/");
+      await page.getByRole("button", { name: "사용법 다시 보기" }).click();
+      const card = page.locator(".ku-guide-card");
+      for (const progress of ["1 / 4", "2 / 4", "3 / 4", "4 / 4"]) {
+        await expect(card).toContainText(progress);
+        await expect(card).toHaveAttribute("data-shown", "true");
+        const failures = await lowContrast(page, ".ku-guide-card");
+        expect(failures, failures.join(", ")).toEqual([]);
+        await card.getByRole("button").last().click();
+      }
+    });
+});
+
 test.describe("다크 모드 — 관리자", () => {
   test("헤더 토글이 모드를 바꾸고 공개 지도와 저장 값을 같이 쓴다", async ({
     page,
