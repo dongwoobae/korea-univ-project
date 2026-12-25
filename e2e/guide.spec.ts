@@ -131,6 +131,10 @@ test.describe("첫 방문 가이드", () => {
       await openMap(page, size);
       await expectStep(page, "1 / 4", "경사도 보기");
       await expect(card(page)).toHaveRole("dialog");
+      // 낭독기가 제목부터 읽게 초점을 주지만, 누를 것이 아니라 테두리는 없다
+      const heading = card(page).getByRole("heading");
+      await expect(heading).toBeFocused();
+      await expect(heading).toHaveCSS("outline-style", "none");
       expect(await guideState(page, "slope")).toEqual(GOOD);
       const start = await mapPlace(page);
 

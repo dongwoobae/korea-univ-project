@@ -1087,7 +1087,7 @@
 }
 /* 읽을 곳을 알리려고 스크립트가 주는 초점이다 */
 .ku-guide-copy h2:focus {
-  outline: 0;
+  outline: none !important;
   box-shadow: none !important;
 }
 .ku-guide-copy p {
