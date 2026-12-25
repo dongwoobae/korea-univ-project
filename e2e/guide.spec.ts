@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mapPlace } from "./support/mapPlace";
 import { installMockBackend } from "./support/mockBackend";
 
 // 설계: docs/specs/2026-12-24-ux-remaining-design.md 4장
@@ -110,16 +111,6 @@ const GOOD = {
   overlaps: false,
 };
 
-/** 지도가 같은 자리와 확대인지 건물 도형으로 본다 */
-const mapPlace = (page: Page) =>
-  page
-    .locator(".leaflet-overlay-pane path.leaflet-interactive")
-    .first()
-    .evaluate((path) => {
-      const { left, top, width } = path.getBoundingClientRect();
-      return [left, top, width].map(Math.round);
-    });
-
 test.describe("첫 방문 가이드", () => {
   for (const [name, size, facilities] of [
     ["모바일", MOBILE, "filter"],
@@ -154,7 +145,11 @@ test.describe("첫 방문 가이드", () => {
 
       await next(page).click();
       await expectStep(page, "4 / 4", "의견 보내기");
+      // 상세가 닫히면 웹의 버튼 열이 0.3초 동안 제자리로 미끄러진다. 카드는 다 선 뒤에 나온다
+      const place = await card(page).boundingBox();
       await expect(panel(page)).toHaveCount(0);
+      await page.waitForTimeout(400);
+      expect(await card(page).boundingBox()).toEqual(place);
       expect(await guideState(page, "feedback")).toEqual(GOOD);
       await expect(skip(page)).toHaveCount(0);
 

@@ -35,7 +35,6 @@ export function useMapData() {
   const [loadingMap, setLoadingMap] = useState(true);
   const [facilities, setFacilities] = useState<MapFacility[]>([]);
   const facilityTypesSnapshot = useFacilityTypes();
-  const [activeTypes, setActiveTypes] = useState<Record<string, boolean>>({});
   const [slopes, setSlopes] = useState<SlopeSegment[]>([]);
   const [campusBoundaries, setCampusBoundaries] =
     useState<FeatureCollection | null>(null);
@@ -163,8 +162,6 @@ export function useMapData() {
     loadingMap,
     facilities,
     facilityTypes: facilityTypesSnapshot.types,
-    activeTypes,
-    setActiveTypes,
     slopes,
     campusBoundaries,
     landmarks,

@@ -1,6 +1,7 @@
 import type { Tooltip } from "leaflet";
 import { describe, expect, it, vi } from "vitest";
 import {
+  LABEL_FAVORITE_CLASS,
   LABEL_HOVERED_CLASS,
   LABEL_SELECTED_CLASS,
   detailPadding,
@@ -31,14 +32,26 @@ function fakeTooltip() {
 describe("setBuildingLabelEmphasis", () => {
   it("올림·선택을 클래스로 달고, 바뀔 때만 자리를 다시 잡는다", () => {
     const { tooltip, classes, update } = fakeTooltip();
-    setBuildingLabelEmphasis(tooltip, { hovered: true, selected: false });
+    setBuildingLabelEmphasis(tooltip, {
+      hovered: true,
+      selected: false,
+      favorite: false,
+    });
     expect([...classes]).toEqual([LABEL_HOVERED_CLASS]);
     expect(update).toHaveBeenCalledTimes(1);
 
-    setBuildingLabelEmphasis(tooltip, { hovered: true, selected: false });
+    setBuildingLabelEmphasis(tooltip, {
+      hovered: true,
+      selected: false,
+      favorite: false,
+    });
     expect(update).toHaveBeenCalledTimes(1);
 
-    setBuildingLabelEmphasis(tooltip, { hovered: true, selected: true });
+    setBuildingLabelEmphasis(tooltip, {
+      hovered: true,
+      selected: true,
+      favorite: false,
+    });
     expect(classes).toEqual(
       new Set([LABEL_HOVERED_CLASS, LABEL_SELECTED_CLASS]),
     );
@@ -47,21 +60,47 @@ describe("setBuildingLabelEmphasis", () => {
 
   it("하나를 떼도 다른 하나는 남는다", () => {
     const { tooltip, classes } = fakeTooltip();
-    setBuildingLabelEmphasis(tooltip, { hovered: true, selected: true });
-    setBuildingLabelEmphasis(tooltip, { hovered: false, selected: true });
+    setBuildingLabelEmphasis(tooltip, {
+      hovered: true,
+      selected: true,
+      favorite: false,
+    });
+    setBuildingLabelEmphasis(tooltip, {
+      hovered: false,
+      selected: true,
+      favorite: false,
+    });
     expect([...classes]).toEqual([LABEL_SELECTED_CLASS]);
+  });
+
+  it("즐겨찾기만 볼 때 담은 건물에도 단다", () => {
+    const { tooltip, classes } = fakeTooltip();
+    setBuildingLabelEmphasis(tooltip, {
+      hovered: false,
+      selected: false,
+      favorite: true,
+    });
+    expect([...classes]).toEqual([LABEL_FAVORITE_CLASS]);
   });
 
   it("이름표가 없거나 아직 열리지 않았으면 아무것도 하지 않는다", () => {
     expect(() =>
-      setBuildingLabelEmphasis(undefined, { hovered: true, selected: true }),
+      setBuildingLabelEmphasis(undefined, {
+        hovered: true,
+        selected: true,
+        favorite: false,
+      }),
     ).not.toThrow();
     const update = vi.fn();
     const closed = {
       getElement: () => undefined,
       update,
     } as unknown as Tooltip;
-    setBuildingLabelEmphasis(closed, { hovered: true, selected: true });
+    setBuildingLabelEmphasis(closed, {
+      hovered: true,
+      selected: true,
+      favorite: false,
+    });
     expect(update).not.toHaveBeenCalled();
   });
 });

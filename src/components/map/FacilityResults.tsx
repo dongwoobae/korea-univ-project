@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Star } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
+import type { Favorite } from "@/types/domain";
+import FacilityStar from "./FacilityStar";
 import { FacilityTypeIcon } from "./iconography";
 
 export interface FacilityResult {
@@ -10,6 +11,7 @@ export interface FacilityResult {
   key: string;
   title: string;
   detail: string;
+  building: Favorite | null;
   lat: number;
   lng: number;
 }
@@ -25,18 +27,14 @@ export default function FacilityResults({
   groups,
   selectedKey,
   scrollToKey,
-  favoriteIds,
   onSelect,
-  onToggleFavorite,
 }: {
   groups: FacilityResultGroup[];
   /** 마우스를 올렸거나 정보창을 연 마커 */
   selectedKey: string | null;
   /** 정보창을 연 마커. 줄이 밀려 안 보이면 보이게 민다 */
   scrollToKey: string | null;
-  favoriteIds: readonly string[];
   onSelect: (item: FacilityResult) => void;
-  onToggleFavorite: (id: string) => void;
 }) {
   const { t } = useLanguage();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -80,7 +78,6 @@ export default function FacilityResults({
             {open && (
               <ul>
                 {items.map((item) => {
-                  const favorite = favoriteIds.includes(item.id);
                   return (
                     <li
                       key={item.key}
@@ -100,19 +97,14 @@ export default function FacilityResults({
                           {item.detail && <span>{item.detail}</span>}
                         </span>
                       </button>
-                      <button
-                        className="ku-results-star"
-                        type="button"
-                        aria-pressed={favorite}
-                        aria-label={`${[item.title, item.detail].filter(Boolean).join(" · ")} ${t("favorites")}`}
-                        onClick={() => onToggleFavorite(item.id)}
-                      >
-                        <Star
-                          size={14}
-                          fill={favorite ? "currentColor" : "none"}
-                          aria-hidden="true"
-                        />
-                      </button>
+                      <FacilityStar
+                        id={item.id}
+                        building={item.building}
+                        name={[item.title, item.detail]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        size={14}
+                      />
                     </li>
                   );
                 })}

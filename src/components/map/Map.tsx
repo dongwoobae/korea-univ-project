@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
 import {
@@ -45,10 +52,17 @@ import FilterSheet from "./FilterSheet";
 import FirstVisitGuide from "./FirstVisitGuide";
 import { guideBuilding } from "./guide";
 import FacilityResults, { type FacilityResultGroup } from "./FacilityResults";
-import { facilityPlace, facilityPlaceLabel } from "./facilityDisplay";
+import {
+  facilityBuilding,
+  facilityPlaceLabel,
+  localizedPlace,
+  localizedValue,
+} from "./facilityDisplay";
 import FeedbackButton from "./FeedbackButton";
 import FontScaleControl from "./FontScaleControl";
-import FavoritesList, { type FacilityFavorite } from "./FavoritesList";
+import { favoriteRows, type FavoriteFacility } from "./favoriteRows";
+import FavoritesList from "./FavoritesList";
+import FavoritesOnlyBar from "./FavoritesOnlyBar";
 import LanguageSwitcher, { LANG_BUTTONS } from "./LanguageSwitcher";
 import ThemeToggleButton from "./ThemeToggleButton";
 import SlopeLayer from "./SlopeLayer";
@@ -80,9 +94,10 @@ import MapErrorBanner from "./MapErrorBanner";
 import { MapBrowsePanel, type MapBrowseItem } from "./MapBrowseList";
 import MapMenuNav from "./MapMenuNav";
 import MapMenuPanel from "./MapMenuPanel";
+import { INITIAL_FILTERS, mapFiltersReducer } from "./mapFilters";
 import type { MenuPanel } from "./mapMenu";
 import MapMarker from "./MapMarker";
-import { stationName } from "./subwayStations";
+import { stationName, SUBWAY_STATIONS } from "./subwayStations";
 import { useFirstVisitGuide } from "./useFirstVisitGuide";
 import { useMapEscape } from "./useMapEscape";
 import { useMapMenu } from "./useMapMenu";
@@ -93,11 +108,7 @@ import MapViewportObserver, {
 import { CARTO_ATTRIBUTION, getCartoTileUrl } from "@/lib/mapTiles";
 import { useColorMode } from "@/lib/useColorMode";
 import { useFontScale } from "@/lib/useFontScale";
-import {
-  hasSavedFavorites,
-  readFacilityFavorites,
-  writeFacilityFavorites,
-} from "@/lib/facilityFavorites";
+import { useFavorites } from "@/lib/favorites";
 import "./map-ui.css";
 import { KU_BOUNDS } from "@/lib/mapBounds";
 import { isCompactLandscape, isCompactViewport } from "@/lib/viewport";
@@ -198,14 +209,6 @@ function detailPanel() {
   return document.querySelector<HTMLElement>(".ku-side-panel");
 }
 
-function loadFavoritesFromStorage() {
-  try {
-    return JSON.parse(localStorage.getItem("ku_favorites") ?? "[]");
-  } catch {
-    return [];
-  }
-}
-
 type TileMode = keyof typeof TILES;
 
 function buildingColor(
@@ -237,6 +240,28 @@ function baseStyle(
   };
 }
 
+const DIMMED_COLOR = "#9CA3AF";
+
+/** 고르지 않은 건물의 모습. 즐겨찾기만 볼 때(`lit`이 있을 때) 담지 않은 건물은 옅은 회색이다
+ * (docs/specs/2026-12-25-favorites-design.md 4.2) */
+function restStyle(
+  feature: BuildingFeature | undefined,
+  tileMode: TileMode,
+  darkMode: boolean,
+  lit: ReadonlySet<number> | null,
+) {
+  const style = baseStyle(feature, tileMode, darkMode);
+  if (!lit || (feature && lit.has(feature.properties.id))) return style;
+  const satellite = tileMode === "satellite";
+  return {
+    ...style,
+    color: DIMMED_COLOR,
+    fillColor: DIMMED_COLOR,
+    opacity: satellite ? 0.6 : 0.35,
+    fillOpacity: satellite ? 0.12 : 0.1,
+  };
+}
+
 function hoverStyle(
   feature: BuildingFeature | undefined,
   tileMode: TileMode,
@@ -251,15 +276,6 @@ function hoverStyle(
     fillColor: color,
     fillOpacity: satellite ? 0.62 : 0.38,
   };
-}
-
-function localizedValue(
-  ko: string | null | undefined,
-  en: string | null | undefined,
-  zh: string | null | undefined,
-  lang: "ko" | "en" | "zh",
-) {
-  return lang === "en" ? (en ?? ko) : lang === "zh" ? (zh ?? ko) : ko;
 }
 
 function facilityBrowseItem(
@@ -307,33 +323,6 @@ function facilityBrowseItem(
   };
 }
 
-function localizedPlace(facility: MapFacility, lang: "ko" | "en" | "zh") {
-  const type = facility.facility_types ?? {};
-  return facilityPlace({
-    building: localizedValue(
-      facility.buildings?.name,
-      facility.buildings?.name_en,
-      undefined,
-      lang,
-    ),
-    floor: localizedValue(
-      facility.floor_info,
-      facility.floor_info_en,
-      facility.floor_info_zh,
-      lang,
-    ),
-    name: localizedValue(
-      facility.name,
-      facility.name_en,
-      facility.name_zh,
-      lang,
-    ),
-    placeLabel: facilityPlaceLabel(type, lang),
-    dbTypeLabel:
-      localizedValue(type.label, type.label_en, type.label_zh, lang) ?? "",
-  });
-}
-
 function landmarkBrowseItem(
   landmark: Landmark,
   lang: "ko" | "en" | "zh",
@@ -376,8 +365,6 @@ export default function Map() {
     loadingMap,
     facilities,
     facilityTypes,
-    activeTypes,
-    setActiveTypes,
     slopes,
     campusBoundaries,
     landmarks,
@@ -397,9 +384,7 @@ export default function Map() {
   } | null>(null);
   // 닫는 0.28초 사이 다시 고르면 상세를 새로 띄우려고 key에 붙인다(docs/specs/2026-10-27-map-menu-design.md 5.5)
   const [sidePanelInstance, setSidePanelInstance] = useState(0);
-  const [favoritesList, setFavoritesList] = useState<Favorite[]>(
-    loadFavoritesFromStorage,
-  );
+  const favorites = useFavorites();
   const [toast, setToast] = useState<{ message: string; type: string } | null>(
     null,
   );
@@ -409,15 +394,20 @@ export default function Map() {
   const darkMode = useColorMode() === "dark";
   const darkMap = tileMode === "street" && darkMode;
   const fontScale = useFontScale();
-  const [showSlope, setShowSlope] = useState(false);
-  const [showLandmarks, setShowLandmarks] = useState(false);
+  const [filters, dispatchFilters] = useReducer(
+    mapFiltersReducer,
+    INITIAL_FILTERS,
+  );
+  const {
+    types: activeTypes,
+    campuses: activeCampuses,
+    landmarks: showLandmarks,
+    slope: showSlope,
+  } = filters.current;
   const [popupOpen, setPopupOpen] = useState(false);
   const [viewport, setViewport] = useState<MapViewport | null>(null);
   const [popupKey, setPopupKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const [facilityFavoriteIds, setFacilityFavoriteIds] = useState(
-    readFacilityFavorites,
-  );
   const [searchQuery, setSearchQuery] = useState("");
   const menu = useMapMenu(isMobile);
   const { dismiss: dismissMenu, handleBreakpoint } = menu;
@@ -427,12 +417,6 @@ export default function Map() {
     accuracy: number;
   } | null>(null);
   const [locating, setLocating] = useState(false);
-  const [activeCampuses, setActiveCampuses] = useState({
-    의료원: true,
-    녹지캠퍼스: true,
-    인문사회계: true,
-    자연계: true,
-  });
   const { lang, setLang, t } = useLanguage();
   const [koreanDevice] = useState(() =>
     navigator.language.toLowerCase().startsWith("ko"),
@@ -449,11 +433,23 @@ export default function Map() {
   const buildingLabelsVisible =
     (viewport?.zoom ?? 16) >= BUILDING_LABEL_MIN_ZOOM;
 
+  const favoritesOnly = filters.saved !== null;
+  /** 지금 지도에 나오는 시설 */
+  const visibleFacilities = useMemo(
+    () =>
+      facilities.filter((facility) =>
+        favoritesOnly
+          ? favorites.facilityIds.includes(facility.id)
+          : activeTypes[facility.facility_types?.code ?? ""],
+      ),
+    [activeTypes, facilities, favorites, favoritesOnly],
+  );
+
   const { browseItems, outsideCount } = useMemo(() => {
     const active = [
-      ...facilities
-        .filter((facility) => activeTypes[facility.facility_types?.code ?? ""])
-        .map((facility) => facilityBrowseItem(facility, lang)),
+      ...visibleFacilities.map((facility) =>
+        facilityBrowseItem(facility, lang),
+      ),
       ...(showLandmarks ? landmarks : []).map((landmark) =>
         landmarkBrowseItem(landmark, lang, t("landmarkItem")),
       ),
@@ -477,14 +473,13 @@ export default function Map() {
       outsideCount: viewport ? active.length - inView.length : 0,
     };
   }, [
-    activeTypes,
-    facilities,
     lang,
     landmarks,
     showLandmarks,
     t,
     userLocation,
     viewport,
+    visibleFacilities,
   ]);
 
   // 목록이 지도를 따라 다시 늘어서지 않게 지금 화면이 아니라 캠퍼스 가운데(알면 내 위치)에서 가까운 순이다
@@ -503,6 +498,7 @@ export default function Map() {
               id: facility.id,
               key: `facility-${facility.id}`,
               ...localizedPlace(facility, lang),
+              building: facilityBuilding(facility),
               lat: facility.lat!,
               lng: facility.lng!,
             }))
@@ -514,21 +510,46 @@ export default function Map() {
       });
   }, [activeTypes, facilities, facilityTypes, lang, userLocation]);
 
-  const facilityFavorites: FacilityFavorite[] = facilityFavoriteIds.flatMap(
-    (id) => {
-      const facility = facilities.find((item) => item.id === id);
-      if (!facility) return [];
-      const { title, tooltip } = localizedPlace(facility, lang);
-      return [
-        {
-          id,
-          code: facility.facility_types?.code ?? "",
-          name: [title, tooltip].filter(Boolean).join(" · "),
-          lat: facility.lat!,
-          lng: facility.lng!,
+  // 건물 이름은 저장한 한국어 대신 지금 언어로 보인다
+  const favoriteList = useMemo(
+    () =>
+      favoriteRows({
+        state: favorites,
+        facilities,
+        lang,
+        buildingName({ id, name }) {
+          const properties = (
+            geoData?.features as BuildingFeature[] | undefined
+          )?.find((feature) => feature.properties.id === id)?.properties;
+          return (
+            localizedValue(
+              properties?.name,
+              properties?.name_en,
+              properties?.name_zh,
+              lang,
+            ) ??
+            stationName(id, lang) ??
+            name
+          );
         },
-      ];
-    },
+      }),
+    [facilities, favorites, geoData, lang],
+  );
+
+  // 보는 중에 마지막 하나를 빼면 볼 것이 없다
+  if (favoritesOnly && favoriteList.length === 0)
+    dispatchFilters({ type: "exitFavorites" });
+  /** 즐겨찾기만 볼 때 색을 남길 건물과 역. 아니면 null이다 */
+  const litBuildings = useMemo(
+    () =>
+      favoritesOnly
+        ? new Set(
+            favoriteList.flatMap((row) =>
+              row.kind === "building" ? [row.building.id] : [],
+            ),
+          )
+        : null,
+    [favoriteList, favoritesOnly],
   );
 
   const mapRef = useRef<L.Map | null>(null);
@@ -546,9 +567,6 @@ export default function Map() {
   const activeBuildingIdRef = useRef<number | null>(null);
   const layerMapRef = useRef<Record<number, L.Polygon>>({});
   const featureMapRef = useRef<Record<number, BuildingFeature>>({});
-  const favoriteIdsRef = useRef(
-    new Set(loadFavoritesFromStorage().map((f: Favorite) => f.id)),
-  );
   // isMobile을 ref로도 관리 — onEachFeature 클로저에서 항상 최신값 참조
   const isMobileRef = useRef(isMobile);
   const closePanelTimerRef = useRef<number | null>(null);
@@ -566,19 +584,31 @@ export default function Map() {
   // 이름표 강조(설계 5.2). 마우스 올림은 mouseover마다 바뀌어 state 대신 ref로 두고, 선택은 상세 패널이 열린 건물을 따른다
   const hoveredBuildingIdRef = useRef<number | null>(null);
   const labelSelectedIdRef = useRef<number | null>(null);
+  const litBuildingsRef = useRef<ReadonlySet<number> | null>(null);
   const selectedBuildingId = selectedBuilding?.id ?? null;
+  /** 이름표의 모습을 지금 상태에 맞춘다 */
+  const syncBuildingLabel = useCallback((id: number) => {
+    setBuildingLabelEmphasis(layerMapRef.current[id]?.getTooltip(), {
+      hovered: hoveredBuildingIdRef.current === id,
+      selected: labelSelectedIdRef.current === id,
+      favorite: litBuildingsRef.current?.has(id) ?? false,
+    });
+  }, []);
+
+  // 건물 색은 GeoJSON이 geoJsonStyle이 바뀔 때 스스로 다시 칠한다
+  useEffect(() => {
+    litBuildingsRef.current = litBuildings;
+    Object.keys(layerMapRef.current).forEach((id) =>
+      syncBuildingLabel(Number(id)),
+    );
+  }, [litBuildings, syncBuildingLabel]);
 
   useEffect(() => {
     const previous = labelSelectedIdRef.current;
     labelSelectedIdRef.current = selectedBuildingId;
-    for (const id of [previous, selectedBuildingId]) {
-      if (id === null) continue;
-      setBuildingLabelEmphasis(layerMapRef.current[id]?.getTooltip(), {
-        hovered: hoveredBuildingIdRef.current === id,
-        selected: selectedBuildingId === id,
-      });
-    }
-  }, [selectedBuildingId]);
+    for (const id of [previous, selectedBuildingId])
+      if (id !== null) syncBuildingLabel(id);
+  }, [selectedBuildingId, syncBuildingLabel]);
 
   // 지하철역 선택(SubwayMarkers의 onSelect)은 활성 폴리곤을 건드리지 않는다. 남겨 두면 그 건물이 강조된 채 남고, 다시 누르면
   // 선택 대신 닫기로 읽힌다(click의 activeBuildingIdRef 비교)
@@ -589,10 +619,11 @@ export default function Map() {
     )
       return;
     activeLayerRef.current.setStyle(
-      baseStyle(
+      restStyle(
         featureMapRef.current[activeBuildingIdRef.current ?? -1],
         tileMode,
         darkMode,
+        litBuildingsRef.current,
       ),
     );
     activeLayerRef.current = null;
@@ -606,9 +637,9 @@ export default function Map() {
       const building = feature as BuildingFeature | undefined;
       return activeBuildingIdRef.current === building?.properties?.id
         ? hoverStyle(building, tileMode, darkMode)
-        : baseStyle(building, tileMode, darkMode);
+        : restStyle(building, tileMode, darkMode, litBuildings);
     },
-    [tileMode, darkMode],
+    [tileMode, darkMode, litBuildings],
   );
 
   // 모바일 감지. 좁은 화면 경계를 넘으면 열린 메뉴 패널을 닫는다(docs/specs/2026-10-27-map-menu-design.md 5.2)
@@ -657,10 +688,11 @@ export default function Map() {
     const bId = feature.properties.id;
     if (activeLayerRef.current && activeBuildingIdRef.current !== bId) {
       activeLayerRef.current.setStyle(
-        baseStyle(
+        restStyle(
           featureMapRef.current[activeBuildingIdRef.current ?? -1],
           tileMode,
           darkMode,
+          litBuildingsRef.current,
         ),
       );
     }
@@ -679,26 +711,6 @@ export default function Map() {
     window.addEventListener("showToast", handler);
     return () => window.removeEventListener("showToast", handler);
   }, []);
-
-  useEffect(() => {
-    const handler = () => {
-      const updated = loadFavoritesFromStorage();
-      setFavoritesList(updated);
-      favoriteIdsRef.current = new Set(updated.map((f: Favorite) => f.id));
-      Object.entries(layerMapRef.current).forEach(([id, layer]) => {
-        const numId = Number(id);
-        const isActive = activeBuildingIdRef.current === numId;
-        const feature = featureMapRef.current[numId];
-        layer.setStyle(
-          isActive
-            ? hoverStyle(feature, tileMode, darkMode)
-            : baseStyle(feature, tileMode, darkMode),
-        );
-      });
-    };
-    window.addEventListener("favoritesUpdated", handler);
-    return () => window.removeEventListener("favoritesUpdated", handler);
-  }, [tileMode, darkMode]);
 
   useEffect(() => {
     Object.entries(layerMapRef.current).forEach(([id, layer]) => {
@@ -732,6 +744,8 @@ export default function Map() {
   function onEachFeature(feature: BuildingFeature, layer: L.Polygon) {
     const bId = feature.properties.id;
     layerMapRef.current[bId] = layer;
+    // 상세를 연 채 모드나 지도를 바꾸면 층이 새로 생긴다. 옛 층을 잡고 있으면 닫을 때 새 도형의 강조가 남는다
+    if (activeBuildingIdRef.current === bId) activeLayerRef.current = layer;
     featureMapRef.current[bId] = feature;
     const label = localizedValue(
       feature.properties.name,
@@ -752,11 +766,7 @@ export default function Map() {
     // 다시 만든 층은 마우스 올림 없이 시작한다. 지난 층의 mouseout은 오지 않는다
     if (hoveredBuildingIdRef.current === bId)
       hoveredBuildingIdRef.current = null;
-    const syncLabel = () =>
-      setBuildingLabelEmphasis(layer.getTooltip(), {
-        hovered: hoveredBuildingIdRef.current === bId,
-        selected: labelSelectedIdRef.current === bId,
-      });
+    const syncLabel = () => syncBuildingLabel(bId);
     layer.on({
       // 타일·다크·데이터 버전으로 GeoJSON을 다시 만들면 이름표도 새로 열린다
       tooltipopen: syncLabel,
@@ -804,7 +814,9 @@ export default function Map() {
         }
         setTooltip((prev) => ({ ...prev, visible: false }));
         if (activeLayerRef.current === layer) return;
-        layer.setStyle(baseStyle(feature, tileMode, darkMode));
+        layer.setStyle(
+          restStyle(feature, tileMode, darkMode, litBuildingsRef.current),
+        );
       },
       click() {
         if (activeBuildingIdRef.current === bId) {
@@ -813,10 +825,11 @@ export default function Map() {
         }
         if (activeLayerRef.current && activeLayerRef.current !== layer) {
           activeLayerRef.current.setStyle(
-            baseStyle(
+            restStyle(
               featureMapRef.current[activeBuildingIdRef.current ?? -1],
               tileMode,
               darkMode,
+              litBuildingsRef.current,
             ),
           );
         }
@@ -852,10 +865,11 @@ export default function Map() {
   function handleSelectById(id: number, name: string) {
     if (activeLayerRef.current && activeBuildingIdRef.current !== id) {
       activeLayerRef.current.setStyle(
-        baseStyle(
+        restStyle(
           featureMapRef.current[activeBuildingIdRef.current ?? -1],
           tileMode,
           darkMode,
+          litBuildingsRef.current,
         ),
       );
     }
@@ -892,10 +906,11 @@ export default function Map() {
         restoreDetailFocus();
       if (activeLayerRef.current) {
         activeLayerRef.current.setStyle(
-          baseStyle(
+          restStyle(
             featureMapRef.current[activeBuildingIdRef.current ?? -1],
             tileMode,
             darkMode,
+            litBuildingsRef.current,
           ),
         );
         activeLayerRef.current = null;
@@ -984,13 +999,13 @@ export default function Map() {
     cancelPopupRequest();
     mapRef.current?.closePopup();
     if (selectedBuilding) handleClosePanel();
+    dispatchFilters({ type: "exitFavorites" });
     // 누른 버튼은 필터 창과 함께 사라진다. 끝난 뒤 돌아갈 초점을 필터 버튼에 먼저 둔다
     menu.closeAndRestoreFocus();
     guide.start();
   }
 
   function toggleMenuPanel(panel: MenuPanel) {
-    if (panel === "favorites") setFavoritesList(loadFavoritesFromStorage());
     menu.toggle(panel);
   }
 
@@ -1032,7 +1047,7 @@ export default function Map() {
 
   function handleSearchLandmark(landmark: Landmark, label: string) {
     setSearchQuery(label);
-    setShowLandmarks(true);
+    dispatchFilters({ type: "showLandmarks" });
     moveAndOpenPopup({
       key: `landmark-${landmark.id}`,
       lat: landmark.lat,
@@ -1040,12 +1055,14 @@ export default function Map() {
     });
   }
 
-  function handleFavoriteSelect(id: number, name: string) {
+  function handleFavoriteSelect({ id, name }: Favorite) {
     pickBuildingFromMenu(() => handleSelectById(id, name));
   }
 
-  function handleFacilityFavoriteSelect(favorite: FacilityFavorite) {
-    setActiveTypes((previous) => ({ ...previous, [favorite.code]: true }));
+  function handleFacilityFavoriteSelect(favorite: FavoriteFacility) {
+    // 즐겨찾기만 보는 중이면 이미 나와 있다
+    if (!favoritesOnly)
+      dispatchFilters({ type: "showType", code: favorite.code });
     moveAndOpenPopup({
       key: `facility-${favorite.id}`,
       lat: favorite.lat,
@@ -1053,35 +1070,61 @@ export default function Map() {
     });
   }
 
-  function toggleFacilityFavorite(id: string) {
-    if (!hasSavedFavorites())
-      setToast({ message: t("favoriteSavedMsg"), type: "info" });
-    const next = facilityFavoriteIds.includes(id)
-      ? facilityFavoriteIds.filter((favorite) => favorite !== id)
-      : [...facilityFavoriteIds, id];
-    writeFacilityFavorites(next);
-    setFacilityFavoriteIds(next);
-  }
-
-  /** 켠 시설과 명소가 모두 들어오게 맞춘다 */
-  function handleShowAll() {
-    const points = [
-      ...facilities
-        .filter((facility) => activeTypes[facility.facility_types?.code ?? ""])
-        .map(({ lat, lng }) => L.latLng(lat!, lng!)),
-      ...(showLandmarks ? landmarks : []).map(({ lat, lng }) =>
-        L.latLng(lat, lng),
-      ),
-    ];
-    menu.closeAndRestoreFocus();
+  /** 떠 있는 버튼과 줄을 비켜 모두 들어오게 맞춘다 */
+  function fitAll(bounds: L.LatLngBounds) {
+    if (!bounds.isValid()) return;
     const { top, right, bottom, left } = currentInsets();
-    mapToMove()?.fitBounds(L.latLngBounds(points), {
+    mapToMove()?.fitBounds(bounds, {
       maxZoom: 18,
       animate: true,
       // 위는 마커 그림 높이(34px)까지 비운다
       paddingTopLeft: [left, top + 34],
       paddingBottomRight: [right, bottom],
     });
+  }
+
+  /** 켠 시설과 명소가 모두 들어오게 맞춘다 */
+  function handleShowAll() {
+    menu.closeAndRestoreFocus();
+    fitAll(
+      L.latLngBounds([
+        ...visibleFacilities.map(({ lat, lng }) => L.latLng(lat!, lng!)),
+        ...(showLandmarks ? landmarks : []).map(({ lat, lng }) =>
+          L.latLng(lat, lng),
+        ),
+      ]),
+    );
+  }
+
+  function toggleOnlyFavorites() {
+    cancelPopupRequest();
+    menu.closeAndRestoreFocus();
+    if (favoritesOnly) {
+      dispatchFilters({ type: "exitFavorites" });
+      return;
+    }
+    dispatchFilters({ type: "enterFavorites" });
+    const bounds = L.latLngBounds([]);
+    for (const row of favoriteList) {
+      if (row.kind === "facility") {
+        bounds.extend([row.facility.lat, row.facility.lng]);
+        continue;
+      }
+      const building = layerMapRef.current[row.building.id];
+      // 지하철역은 폴리곤이 없다
+      const station = SUBWAY_STATIONS.find(({ id }) => id === row.building.id);
+      if (building) bounds.extend(building.getBounds());
+      else if (station) bounds.extend([station.lat, station.lng]);
+      for (const { lat, lng } of row.facilities) bounds.extend([lat, lng]);
+    }
+    fitAll(bounds);
+  }
+
+  /** 끝내기 버튼은 누르면 사라져 초점을 즐겨찾기 버튼에 돌려준다. 펼친 메뉴에는 그 버튼이 없어 지도로 간다 */
+  function exitOnlyFavorites() {
+    cancelPopupRequest();
+    flushSync(() => dispatchFilters({ type: "exitFavorites" }));
+    if (mapRef.current) focusBack(menu.triggerOf("favorites"), mapRef.current);
   }
 
   function changeZoom(step: 1 | -1) {
@@ -1092,23 +1135,25 @@ export default function Map() {
 
   function toggleLandmarks() {
     cancelPopupRequest();
-    setShowLandmarks((show) => !show);
+    dispatchFilters({ type: "toggleLandmarks" });
   }
 
   function toggleSlope() {
-    setShowSlope((show) => !show);
+    dispatchFilters({ type: "toggleSlope" });
   }
 
   function toggleFacilityType(code: string) {
     cancelPopupRequest();
-    setActiveTypes((previous) => ({ ...previous, [code]: !previous[code] }));
+    dispatchFilters({ type: "toggleType", code });
   }
 
   function setAllFacilityTypes(active: boolean) {
     cancelPopupRequest();
-    setActiveTypes(
-      Object.fromEntries(facilityTypes.map(({ code }) => [code, active])),
-    );
+    dispatchFilters({
+      type: "setTypes",
+      codes: facilityTypes.map(({ code }) => code),
+      active,
+    });
   }
 
   const { layout, openPanel } = menu;
@@ -1128,7 +1173,7 @@ export default function Map() {
   const quickBarHidden =
     layout === "bar" && (Boolean(selectedBuilding) || openPanel === "search");
   const menuCounts = {
-    favorites: favoritesList.length + facilityFavorites.length,
+    favorites: favoriteList.length,
     browse: browseItems.length,
   };
   const emptySources: ("facilities" | "facilityTypes" | "landmarks")[] = [
@@ -1165,7 +1210,12 @@ export default function Map() {
       onToggleType={toggleFacilityType}
       onSetAllTypes={setAllFacilityTypes}
       activeCampuses={activeCampuses}
-      setActiveCampuses={setActiveCampuses}
+      onToggleCampus={(campus) =>
+        dispatchFilters({ type: "toggleCampus", campus })
+      }
+      onSetAllCampuses={(active) =>
+        dispatchFilters({ type: "setCampuses", active })
+      }
       empty={
         statuses.facilityTypes === "error"
           ? { text: t("errFacilityTypes"), onRetry: retry.facilityTypes }
@@ -1182,7 +1232,7 @@ export default function Map() {
   const searchProps = {
     geoData,
     landmarks,
-    favorites: favoritesList,
+    favorites: favorites.buildings,
     query: searchQuery,
     onQueryChange: setSearchQuery,
     onSelectBuilding: handleSearchBuilding,
@@ -1195,6 +1245,7 @@ export default function Map() {
       data-building-labels-visible={buildingLabelsVisible}
       data-dark-map={darkMap}
       data-language-button={showLanguageButton}
+      data-favorites-only={favoritesOnly}
     >
       {/* 로딩 오버레이 */}
       {loadingMap && (
@@ -1280,8 +1331,7 @@ export default function Map() {
           </>
         )}
         <FacilityMarkers
-          facilities={facilities}
-          activeTypes={activeTypes}
+          facilities={visibleFacilities}
           zoom={viewport?.zoom ?? 16}
           onHover={setHoveredKey}
           onOpen={setPopupKey}
@@ -1295,6 +1345,7 @@ export default function Map() {
         <SubwayMarkers
           lang={lang}
           zoom={viewport?.zoom ?? 16}
+          onlyIds={litBuildings}
           onSelect={selectStation}
         />
         {showSlope && slopes.length > 0 && (
@@ -1363,16 +1414,27 @@ export default function Map() {
                 groups={resultGroups}
                 selectedKey={hoveredKey ?? openKey}
                 scrollToKey={openKey}
-                favoriteIds={facilityFavoriteIds}
                 onSelect={moveAndOpenPopup}
-                onToggleFavorite={toggleFacilityFavorite}
               />
             )}
           </div>
         </div>
       )}
 
-      {quickBarReady && (
+      {/* 낭독기는 글과 함께 생긴 알림 자리를 읽지 않을 때가 있어 자리는 늘 둔다 */}
+      <span className="ku-visually-hidden" role="status">
+        {favoritesOnly ? t("favoritesOnlyStatus") : ""}
+      </span>
+      {favoritesOnly && (
+        <FavoritesOnlyBar
+          layout={layout}
+          panelOpen={openPanel !== null}
+          detailOpen={Boolean(selectedBuilding)}
+          hidden={quickBarHidden}
+          onExit={exitOnlyFavorites}
+        />
+      )}
+      {quickBarReady && !favoritesOnly && (
         <FacilityQuickBar
           types={facilityTypes}
           activeTypes={activeTypes}
@@ -1476,9 +1538,10 @@ export default function Map() {
           )}
           {openPanel === "favorites" && (
             <FavoritesList
-              favorites={favoritesList}
-              facilities={facilityFavorites}
-              onSelect={handleFavoriteSelect}
+              rows={favoriteList}
+              onlyFavorites={favoritesOnly}
+              onToggleOnlyFavorites={toggleOnlyFavorites}
+              onSelectBuilding={handleFavoriteSelect}
               onSelectFacility={handleFacilityFavoriteSelect}
             />
           )}

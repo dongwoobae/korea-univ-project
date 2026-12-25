@@ -18,6 +18,8 @@ import type { MenuLayout } from "./mapMenu";
 
 /** 대상이 끝내 나타나지 않거나 눌리는 상태가 되지 않아도 안내가 멈추지 않게 한다 */
 const SETTLE_LIMIT_MS = 1000;
+/** 이만큼 제자리여야 다 선 것이다. 움직임이 막 시작될 때도 한두 프레임은 제자리라 짧으면 속는다 */
+const STILL_MS = 100;
 
 const SLOPE_SCALE = `linear-gradient(to right, ${DEFAULT_SLOPE_BANDS.map(({ color }) => color).join(", ")})`;
 
@@ -91,6 +93,7 @@ export default function FirstVisitGuide({
     const startedAt = performance.now();
     let settled = false;
     let previous = "";
+    let stillSince = startedAt;
     let frame = 0;
     const measure = () => {
       frame = requestAnimationFrame(measure);
@@ -109,13 +112,19 @@ export default function FirstVisitGuide({
           ...others.map((element) => element && visibleRect(element, viewport)),
         ].filter((rect): rect is Rect => Boolean(rect)),
       };
+      const now = performance.now();
       const key = JSON.stringify(next);
-      const still = key === previous;
-      previous = key;
-      if (!still) setMeasured(next);
+      if (key !== previous) {
+        previous = key;
+        stillSince = now;
+        setMeasured(next);
+      }
       if (settled) return;
-      const ready = anchor && !first?.matches(":disabled");
-      if ((still && ready) || performance.now() - startedAt > SETTLE_LIMIT_MS) {
+      // 웹은 상세가 다 닫힌 뒤에야 버튼 열이 제자리로 미끄러진다
+      const closing =
+        step !== "request" && document.querySelector(".ku-side-panel") !== null;
+      if (!anchor || first?.matches(":disabled") || closing) stillSince = now;
+      if (now - stillSince >= STILL_MS || now - startedAt > SETTLE_LIMIT_MS) {
         settled = true;
         setShownStep(step);
       }
