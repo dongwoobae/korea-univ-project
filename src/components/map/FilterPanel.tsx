@@ -1,18 +1,14 @@
 "use client";
 
-import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useLanguage } from "@/lib/LanguageContext";
 import type { FacilityType } from "@/types/domain";
 import { satelliteCampusColor, campusColor } from "@/lib/theme";
 import { useColorMode } from "@/lib/useColorMode";
 import { FacilityChip } from "./FacilityChip";
 import { EmptyNotice } from "./MapBrowseList";
+import type { CampusFlags, CampusKey } from "./mapFilters";
 import { MENU_PANEL_ID } from "./mapMenu";
-
-export type CampusKey = "인문사회계" | "자연계" | "녹지캠퍼스" | "의료원";
-
-/** 캠퍼스 필터 토글 맵. 키는 CAMPUS_LIST의 campus 값과 같다. */
-export type CampusFlags = Record<CampusKey, boolean>;
 
 const CAMPUS_LIST: {
   campus: CampusKey;
@@ -77,7 +73,8 @@ export default function FilterPanel({
   onToggleType,
   onSetAllTypes,
   activeCampuses,
-  setActiveCampuses,
+  onToggleCampus,
+  onSetAllCampuses,
   empty,
 }: {
   facilityTypes: FacilityType[];
@@ -85,7 +82,8 @@ export default function FilterPanel({
   onToggleType: (code: string) => void;
   onSetAllTypes: (active: boolean) => void;
   activeCampuses: CampusFlags;
-  setActiveCampuses: Dispatch<SetStateAction<CampusFlags>>;
+  onToggleCampus: (campus: CampusKey) => void;
+  onSetAllCampuses: (active: boolean) => void;
   /** 종류를 하나도 받지 못했을 때 버튼 대신 보일 까닭 */
   empty: { text: string; onRetry?: () => void };
 }) {
@@ -98,14 +96,7 @@ export default function FilterPanel({
       <FilterSection
         title={t("campusTitle")}
         allActive={CAMPUS_LIST.every(({ campus }) => activeCampuses[campus])}
-        onSetAll={(active) =>
-          setActiveCampuses({
-            인문사회계: active,
-            자연계: active,
-            녹지캠퍼스: active,
-            의료원: active,
-          })
-        }
+        onSetAll={onSetAllCampuses}
       >
         <div className="ku-campus-chips">
           {CAMPUS_LIST.map(({ campus, label }) => (
@@ -114,12 +105,7 @@ export default function FilterPanel({
               className="ku-campus-chip"
               type="button"
               aria-pressed={activeCampuses[campus]}
-              onClick={() =>
-                setActiveCampuses((previous) => ({
-                  ...previous,
-                  [campus]: !previous[campus],
-                }))
-              }
+              onClick={() => onToggleCampus(campus)}
             >
               <span
                 className="ku-campus-dot"

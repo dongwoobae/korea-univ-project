@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
 import {
@@ -86,6 +93,7 @@ import MapErrorBanner from "./MapErrorBanner";
 import { MapBrowsePanel, type MapBrowseItem } from "./MapBrowseList";
 import MapMenuNav from "./MapMenuNav";
 import MapMenuPanel from "./MapMenuPanel";
+import { INITIAL_FILTERS, mapFiltersReducer } from "./mapFilters";
 import type { MenuPanel } from "./mapMenu";
 import MapMarker from "./MapMarker";
 import { stationName } from "./subwayStations";
@@ -334,8 +342,6 @@ export default function Map() {
     loadingMap,
     facilities,
     facilityTypes,
-    activeTypes,
-    setActiveTypes,
     slopes,
     campusBoundaries,
     landmarks,
@@ -365,8 +371,16 @@ export default function Map() {
   const darkMode = useColorMode() === "dark";
   const darkMap = tileMode === "street" && darkMode;
   const fontScale = useFontScale();
-  const [showSlope, setShowSlope] = useState(false);
-  const [showLandmarks, setShowLandmarks] = useState(false);
+  const [filters, dispatchFilters] = useReducer(
+    mapFiltersReducer,
+    INITIAL_FILTERS,
+  );
+  const {
+    types: activeTypes,
+    campuses: activeCampuses,
+    landmarks: showLandmarks,
+    slope: showSlope,
+  } = filters.current;
   const [popupOpen, setPopupOpen] = useState(false);
   const [viewport, setViewport] = useState<MapViewport | null>(null);
   const [popupKey, setPopupKey] = useState<string | null>(null);
@@ -380,12 +394,6 @@ export default function Map() {
     accuracy: number;
   } | null>(null);
   const [locating, setLocating] = useState(false);
-  const [activeCampuses, setActiveCampuses] = useState({
-    의료원: true,
-    녹지캠퍼스: true,
-    인문사회계: true,
-    자연계: true,
-  });
   const { lang, setLang, t } = useLanguage();
   const [koreanDevice] = useState(() =>
     navigator.language.toLowerCase().startsWith("ko"),
@@ -971,7 +979,7 @@ export default function Map() {
 
   function handleSearchLandmark(landmark: Landmark, label: string) {
     setSearchQuery(label);
-    setShowLandmarks(true);
+    dispatchFilters({ type: "showLandmarks" });
     moveAndOpenPopup({
       key: `landmark-${landmark.id}`,
       lat: landmark.lat,
@@ -984,7 +992,7 @@ export default function Map() {
   }
 
   function handleFacilityFavoriteSelect(favorite: FavoriteFacility) {
-    setActiveTypes((previous) => ({ ...previous, [favorite.code]: true }));
+    dispatchFilters({ type: "showType", code: favorite.code });
     moveAndOpenPopup({
       key: `facility-${favorite.id}`,
       lat: favorite.lat,
@@ -1021,23 +1029,25 @@ export default function Map() {
 
   function toggleLandmarks() {
     cancelPopupRequest();
-    setShowLandmarks((show) => !show);
+    dispatchFilters({ type: "toggleLandmarks" });
   }
 
   function toggleSlope() {
-    setShowSlope((show) => !show);
+    dispatchFilters({ type: "toggleSlope" });
   }
 
   function toggleFacilityType(code: string) {
     cancelPopupRequest();
-    setActiveTypes((previous) => ({ ...previous, [code]: !previous[code] }));
+    dispatchFilters({ type: "toggleType", code });
   }
 
   function setAllFacilityTypes(active: boolean) {
     cancelPopupRequest();
-    setActiveTypes(
-      Object.fromEntries(facilityTypes.map(({ code }) => [code, active])),
-    );
+    dispatchFilters({
+      type: "setTypes",
+      codes: facilityTypes.map(({ code }) => code),
+      active,
+    });
   }
 
   const { layout, openPanel } = menu;
@@ -1094,7 +1104,12 @@ export default function Map() {
       onToggleType={toggleFacilityType}
       onSetAllTypes={setAllFacilityTypes}
       activeCampuses={activeCampuses}
-      setActiveCampuses={setActiveCampuses}
+      onToggleCampus={(campus) =>
+        dispatchFilters({ type: "toggleCampus", campus })
+      }
+      onSetAllCampuses={(active) =>
+        dispatchFilters({ type: "setCampuses", active })
+      }
       empty={
         statuses.facilityTypes === "error"
           ? { text: t("errFacilityTypes"), onRetry: retry.facilityTypes }
