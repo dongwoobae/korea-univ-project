@@ -145,7 +145,11 @@ test.describe("첫 방문 가이드", () => {
 
       await next(page).click();
       await expectStep(page, "4 / 4", "의견 보내기");
+      // 상세가 닫히면 웹의 버튼 열이 0.3초 동안 제자리로 미끄러진다. 카드는 다 선 뒤에 나온다
+      const place = await card(page).boundingBox();
       await expect(panel(page)).toHaveCount(0);
+      await page.waitForTimeout(400);
+      expect(await card(page).boundingBox()).toEqual(place);
       expect(await guideState(page, "feedback")).toEqual(GOOD);
       await expect(skip(page)).toHaveCount(0);
 
