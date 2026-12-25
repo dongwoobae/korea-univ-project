@@ -260,6 +260,10 @@ test.describe("시설 버튼의 색", () => {
         .click();
       // 상단 줄과 필터에 하나씩
       await expect(page.locator(".ku-type-check")).toHaveCount(20);
+      // 버튼 색은 0.15초에 걸쳐 바뀐다. 도중에 재면 중간색이 잡힌다
+      await page.evaluate(() =>
+        Promise.all(document.getAnimations().map(({ finished }) => finished)),
+      );
       const failures = await lowContrast(
         page,
         ".ku-facility-tiles, .ku-quick-bar",

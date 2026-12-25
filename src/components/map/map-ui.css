@@ -554,7 +554,7 @@
   --ku-type-check: #fff;
 }
 :root[data-theme="dark"] :is(.ku-facility-tile, .ku-facility-pill) {
-  --ku-type-fg: color-mix(in srgb, var(--ku-type-color) 50%, #fff);
+  --ku-type-fg: var(--ku-type-color-dark);
   --ku-type-tint: 16%;
   --ku-type-check: #1c1917;
 }

@@ -5,6 +5,7 @@ import {
   FACILITY_ICON_SVG,
   FALLBACK_FACILITY_STYLE,
   MIXED_FACILITY_STYLE,
+  facilityDarkColor,
   facilityGroupStyle,
   facilityIconSvg,
   facilityStyleOf,
@@ -95,6 +96,18 @@ describe("facilityStyleOf", () => {
     expect(facilityStyleOf(types, "before_migration")).toEqual(
       FALLBACK_FACILITY_STYLE,
     );
+  });
+});
+
+describe("facilityDarkColor", () => {
+  it("색감을 남기고 밝기만 올린다", () => {
+    expect(facilityDarkColor("#2F7A4F")).toBe("#91D4AE");
+    expect(facilityDarkColor("#0F766E")).toBe("#7DE8E0");
+    expect(facilityDarkColor("#2D5FB0")).toBe("#85A8E0");
+  });
+
+  it("회색은 밝은 회색이다", () => {
+    expect(facilityDarkColor("#666666")).toBe("#B3B3B3");
   });
 });
 

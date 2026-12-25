@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react";
 import { Check } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
-import { facilityStyleOf } from "@/lib/facilityStyleCatalog";
+import { facilityDarkColor, facilityStyleOf } from "@/lib/facilityStyleCatalog";
 import type { FacilityType } from "@/types/domain";
 import { facilityShortLabel } from "./facilityDisplay";
 import { FacilityTypeIcon } from "./iconography";
@@ -22,6 +22,7 @@ export function FacilityChip({
   onToggle: () => void;
 }) {
   const { lang } = useLanguage();
+  const { color } = facilityStyleOf([type], type.code);
   return (
     <button
       className={`ku-facility-${variant}`}
@@ -30,7 +31,8 @@ export function FacilityChip({
       onClick={onToggle}
       style={
         {
-          "--ku-type-color": facilityStyleOf([type], type.code).color,
+          "--ku-type-color": color,
+          "--ku-type-color-dark": facilityDarkColor(color),
         } as CSSProperties
       }
     >
