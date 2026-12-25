@@ -2202,6 +2202,10 @@
   font-weight: 800;
 }
 
+/* 담은 시설의 핀은 대개 건물 가운데에 선다. 이름을 핀 아래로 내린다. Leaflet은 자리를 transform으로 잡아 여백이 섞이지 않는다 */
+.ku-building-label--favorite {
+  margin-top: 26px;
+}
 /* 즐겨찾기만 볼 때 담지 않은 건물은 확대해도 이름이 없다 */
 .ku-map-shell[data-favorites-only="true"] .ku-building-label {
   visibility: hidden;

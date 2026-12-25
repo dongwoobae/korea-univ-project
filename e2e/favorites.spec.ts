@@ -295,6 +295,10 @@ test.describe("즐겨찾기만 보기", () => {
         page.locator('.leaflet-overlay-pane path[stroke-dasharray="5 4"]'),
       ).toHaveCount(0);
       await expect(page.getByRole("button", { name: "안암역" })).toHaveCount(0);
+      // 핀이 건물 가운데에 서도 이름을 가리지 않는다
+      const nameBox = (await label(page, "중앙도서관").boundingBox())!;
+      const pinBox = (await pin(page, "f-building").boundingBox())!;
+      expect(nameBox.y).toBeGreaterThanOrEqual(pinBox.y + pinBox.height);
       // 담은 곳이 모두 화면 안이고 떠 있는 것에 가리지 않는다
       await expect
         .poll(() =>
