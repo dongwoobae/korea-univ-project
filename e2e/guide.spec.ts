@@ -340,6 +340,31 @@ test.describe("사용법 다시 보기", () => {
     await expect(filterButton(page)).toBeFocused();
   });
 
+  test("예시 건물을 보다가 다시 열어도, 끝난 뒤 지도를 움직일 때 되돌아가지 않는다", async ({
+    page,
+  }) => {
+    await openMap(page, WEB, {});
+    await page.getByPlaceholder("건물 검색...").fill("SK미래관");
+    await page.getByRole("option").first().click();
+    await expect(panel(page)).toHaveAttribute("data-visible", "true");
+    await replay(page).click();
+    for (const progress of ["1 / 4", "2 / 4", "3 / 4", "4 / 4"]) {
+      await expect(card(page)).toContainText(progress);
+      await expect(card(page)).toHaveAttribute("data-shown", "true");
+      await next(page).click();
+    }
+    await expect(card(page)).toHaveCount(0);
+    await page.mouse.move(700, 650);
+    await page.mouse.down();
+    await page.mouse.move(600, 600, { steps: 5 });
+    // 손을 멈췄다 놓아 관성으로 더 밀리지 않게 한다
+    await page.waitForTimeout(100);
+    await page.mouse.up();
+    const moved = await mapPlace(page);
+    await page.waitForTimeout(500);
+    expect(await mapPlace(page)).toEqual(moved);
+  });
+
   test("PC: 연 건물을 닫고 시작하며, 접은 메뉴에서는 필터 버튼을 비춘다", async ({
     page,
   }) => {
