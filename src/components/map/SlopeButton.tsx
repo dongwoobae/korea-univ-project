@@ -19,6 +19,7 @@ export default function SlopeButton({
   return (
     <button
       className="ku-map-action ku-map-action--labeled ku-map-action--slope"
+      data-guide="slope"
       type="button"
       onClick={onToggle}
       aria-pressed={active}

@@ -61,39 +61,6 @@ test.describe("시안의 첫 화면", () => {
     );
   }
 
-  test("말풍선은 처음 온 사람에게 한 번만 뜨고, 다녀간 사람에게는 뜨지 않는다", async ({
-    page,
-  }) => {
-    await installMockBackend(page, { firstVisit: true });
-    await page.setViewportSize({ width: 375, height: 667 });
-    await openMap(page);
-    const tip = page.locator(".ku-filter-tip");
-    await expect(tip).toContainText("배리어프리 시설과 경사도를");
-    const reopen = async () => {
-      await page.reload();
-      await expect(page.locator(".ku-quick-bar")).toBeVisible();
-      await expect(page.locator(".ku-map-loading")).toHaveCount(0);
-    };
-    // 확인을 누르지 않고 떠나도 다시 뜨지 않는다
-    await reopen();
-    await expect(tip).toHaveCount(0);
-
-    await page.evaluate(() => localStorage.clear());
-    await reopen();
-    await tip.getByRole("button", { name: "확인" }).click();
-    await expect(tip).toContainText("건물을 누르면");
-    await tip.getByRole("button", { name: "확인" }).click();
-    await expect(tip).toHaveCount(0);
-
-    // 말풍선이 생기기 전에 다녀간 사람
-    await page.evaluate(() => {
-      localStorage.clear();
-      localStorage.setItem("ku_map_lang", "ko");
-    });
-    await reopen();
-    await expect(tip).toHaveCount(0);
-  });
-
   test.describe("한국어 휴대폰", () => {
     test.use({ locale: "ko-KR", viewport: { width: 375, height: 667 } });
     test("상단 언어 버튼이 없고, 필터 창에서 다른 언어로 바꾸면 나온다", async ({

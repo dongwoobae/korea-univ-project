@@ -1,7 +1,7 @@
-const SEEN_KEY = "ku_filter_tip_seen";
+const SEEN_KEY = "ku_guide_seen";
 
-/** 말풍선이 생기기 전에 다녀간 사람도 거른다. 언어·테마·즐겨찾기처럼 이 지도가 남긴 값(`ku_`)이 하나라도 있으면 처음이 아니다 */
-export function readFilterTipSeen() {
+/** 가이드가 생기기 전에 다녀간 사람도 거른다. 언어·테마·즐겨찾기처럼 이 지도가 남긴 값(`ku_`)이 하나라도 있으면 처음이 아니다 */
+export function readGuideSeen() {
   try {
     return Object.keys(localStorage).some((key) => key.startsWith("ku_"));
   } catch {
@@ -10,7 +10,7 @@ export function readFilterTipSeen() {
   }
 }
 
-export function writeFilterTipSeen() {
+export function writeGuideSeen() {
   try {
     localStorage.setItem(SEEN_KEY, "true");
   } catch {

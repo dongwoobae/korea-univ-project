@@ -101,6 +101,7 @@ export default function FeedbackButton() {
     <>
       <button
         className="ku-map-action ku-map-action--primary ku-map-action--labeled"
+        data-guide="feedback"
         type="button"
         onClick={openDialog}
         title={t("feedbackOpen")}
