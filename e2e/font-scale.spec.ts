@@ -304,6 +304,7 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
       panels: [/^Search/, /^Favorites/, /^List/],
       sections: ["Accessible facilities", "Campus Areas"],
       slope: "Slope",
+      ramp: "Ramp",
       fontScale: "Text size",
       placeholder: "Search buildings...",
       library: "Central Library",
@@ -348,6 +349,14 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
           await nav.getByRole("button", { name }).click();
           await expect(panel).toHaveCount(0);
         }
+
+        const ramp = page
+          .locator(".ku-quick-bar")
+          .getByRole("button", { name: names.ramp });
+        await ramp.click();
+        const checkBox = (await ramp.locator(".ku-type-check").boundingBox())!;
+        const nameBox = (await ramp.getByText(names.ramp).boundingBox())!;
+        expect(overlaps(checkBox, nameBox), "✓와 이름").toBe(false);
 
         await setSlope(page, true, names.slope);
         const legend = page.locator(".ku-slope-legend");

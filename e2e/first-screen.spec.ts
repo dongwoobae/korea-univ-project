@@ -313,6 +313,35 @@ test.describe("상단 시설 줄(설계 1장)", () => {
     await expect(inBar).toHaveAttribute("aria-pressed", "false");
   });
 
+  // docs/specs/2026-12-24-ux-remaining-design.md 1장
+  test("켠 시설은 지도와 같은 색 테두리와 ✓로 알아본다", async ({ page }) => {
+    await installMockBackend(page);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openMap(page);
+    const colors = {
+      경사로: "rgb(178, 86, 23)",
+      엘리베이터: "rgb(45, 95, 176)",
+    };
+    const expectColored = async (scope: Locator) => {
+      for (const [name, color] of Object.entries(colors)) {
+        const button = scope.getByRole("button", { name });
+        await expect(button).toHaveCSS("border-top-color", color);
+        await expect(button.locator(".ku-type-check")).toBeVisible();
+      }
+    };
+    await expect(page.locator(".ku-type-check")).toHaveCount(0);
+    for (const name of Object.keys(colors))
+      await quickBar(page).getByRole("button", { name }).click();
+    await expectColored(quickBar(page));
+    // 줄이 넘친 것을 잘라 위로 나온 ✓가 깎이지 않아야 한다
+    const check = await rect(quickBar(page).locator(".ku-type-check").first());
+    const track = await rect(quickBar(page));
+    expect(check.top).toBeGreaterThanOrEqual(track.top);
+
+    await menuButton(page, /^필터/).click();
+    await expectColored(filterPanel(page));
+  });
+
   for (const lang of ["en"])
     for (const viewport of [
       { width: 375, height: 550 },

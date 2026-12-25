@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { FACILITY_COLOR_CHOICES } from "../src/lib/facilityStyleCatalog";
 import { installMockBackend } from "./support/mockBackend";
 
 // 설계: docs/specs/2026-10-28-dark-mode-design.md 5.2
@@ -232,6 +233,39 @@ test.describe("다크 모드 — 공개 지도", () => {
     ).toBeVisible();
     await check("피드백", '[role="dialog"]');
   });
+});
+
+// docs/specs/2026-12-24-ux-remaining-design.md 1장
+test.describe("시설 버튼의 색", () => {
+  for (const theme of ["dark", undefined] as const)
+    test(`관리자가 고를 수 있는 색 10개를 모두 켜도 이름이 읽힌다(${theme ?? "light"})`, async ({
+      page,
+    }) => {
+      const state = await installMockBackend(page, { theme });
+      const [first] = state.facilityTypes;
+      state.facilityTypes.splice(
+        0,
+        Infinity,
+        ...FACILITY_COLOR_CHOICES.map(({ hex, label }, index) => ({
+          ...first,
+          code: `type_${index}`,
+          label,
+          color: hex,
+          sort_order: index,
+        })),
+      );
+      await page.goto("/");
+      await page
+        .getByRole("button", { name: "배리어프리 시설 전체 선택" })
+        .click();
+      // 상단 줄과 필터에 하나씩
+      await expect(page.locator(".ku-type-check")).toHaveCount(20);
+      const failures = await lowContrast(
+        page,
+        ".ku-facility-tiles, .ku-quick-bar",
+      );
+      expect(failures, failures.join(", ")).toEqual([]);
+    });
 });
 
 test.describe("다크 모드 — 관리자", () => {
