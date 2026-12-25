@@ -62,18 +62,17 @@ export function cancelPopupRequest() {
   requests.cancel();
 }
 
-/** 초점을 주면 Leaflet이 지도를 그리로 옮길 마커인지. Leaflet의 `_panOnFocus`와 같은 자리를 본다. 상자의 왼쪽 위가 그림의 왼쪽
- * 위다 */
+/** 초점을 주면 Leaflet이 지도를 그리로 옮길 마커인지. Leaflet의 `_panOnFocus`처럼 `iconSize`만 한 상자가 다 보이는지 본다 */
 function wouldPan(element: Element, container: HTMLElement) {
   if (!element.classList.contains("leaflet-marker-icon")) return false;
-  const { left, top } = element.getBoundingClientRect();
+  const { left, top, right, bottom } = element.getBoundingClientRect();
   const view = container.getBoundingClientRect();
   // 좌표를 픽셀로 맞추며 1px까지 어긋난다
   return (
     left < view.left - 1 ||
     top < view.top - 1 ||
-    left > view.right + 1 ||
-    top > view.bottom + 1
+    right > view.right + 1 ||
+    bottom > view.bottom + 1
   );
 }
 

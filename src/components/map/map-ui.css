@@ -1538,6 +1538,52 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 시설 하나. 보이는 것은 24px 원이고, 상자(누를 자리)는 44px을 기본으로 mapMarkerLayout.ts의 touchSizes가 정한다. 가운데가 좌표다
+   (docs/specs/2026-12-24-ux-remaining-design.md 5장) */
+.ku-facility-marker {
+  display: grid;
+  place-items: center;
+}
+/* 넓은 자리는 손가락 몫이다. 마우스까지 받으면 옆의 경사도 선과 건물을 투명한 상자가 가로챈다 */
+@media (hover: hover) and (pointer: fine) {
+  .ku-map-shell .leaflet-marker-icon.ku-facility-marker {
+    pointer-events: none;
+  }
+  .ku-map-shell .ku-facility-marker .ku-marker-shape {
+    pointer-events: auto;
+  }
+}
+.ku-facility-marker .ku-marker-shape {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ku-marker-ring);
+  border-radius: 50%;
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.32);
+  transition:
+    width 0.15s ease,
+    height 0.15s ease,
+    transform 0.15s ease;
+}
+.ku-facility-marker .ku-marker-shape > span {
+  display: flex;
+}
+/* 정보창이 열린 시설은 핀이다. 돌린 네모의 둥근 모서리 끝이 가운데에서 22px이라, 그만큼 올리면 끝이 좌표를 가리킨다 */
+.ku-facility-marker.ku-marker--open {
+  z-index: 9000 !important;
+}
+.ku-facility-marker.ku-marker--open .ku-marker-shape {
+  width: 34px;
+  height: 34px;
+  border-radius: 50% 50% 50% 4px;
+  box-shadow: 0 2px 7px rgba(28, 25, 23, 0.28);
+  transform: translateY(-22px) rotate(-45deg);
+}
+.ku-facility-marker.ku-marker--open .ku-marker-shape > span {
+  transform: rotate(45deg) scale(1.2);
+}
 .ku-marker-cluster {
   display: grid;
   grid-template-columns: auto auto;
@@ -2202,9 +2248,13 @@
   font-weight: 800;
 }
 
+/* 즐겨찾기만 볼 때는 이름이 먼저다. 마커(600) 위, 정보창(700) 아래로 올린다 */
+.ku-map-shell[data-favorites-only="true"] .leaflet-buildingLabels-pane {
+  z-index: 620 !important;
+}
 /* 담은 시설의 핀은 대개 건물 가운데에 선다. 이름을 핀 아래로 내린다. Leaflet은 자리를 transform으로 잡아 여백이 섞이지 않는다 */
 .ku-building-label--favorite {
-  margin-top: 26px;
+  margin-top: 22px;
 }
 /* 즐겨찾기만 볼 때 담지 않은 건물은 확대해도 이름이 없다 */
 .ku-map-shell[data-favorites-only="true"] .ku-building-label {

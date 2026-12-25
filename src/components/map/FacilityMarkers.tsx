@@ -6,7 +6,11 @@ import { Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import type { MapFacility } from "@/types/domain";
 import { useLanguage } from "@/lib/LanguageContext";
-import { groupByPixelGrid } from "@/lib/mapMarkerLayout";
+import {
+  groupByPixelGrid,
+  TOUCH_SIZE,
+  touchSizes,
+} from "@/lib/mapMarkerLayout";
 import {
   facilityGroupStyle,
   facilityIconSvg,
@@ -34,14 +38,17 @@ function cachedIcon(key: string, create: () => L.DivIcon) {
   return icon;
 }
 
-const facilityMarkerIcon = (style: FacilityStyle, id: string) =>
+/** 평소에는 좌표에 가운데를 둔 작은 원이고, 정보창이 열리면 끝이 좌표를 가리키는 핀이 된다. 모양은 map-ui.css의
+ * .ku-facility-marker가 정한다(docs/specs/2026-12-24-ux-remaining-design.md 5장). `size`는 누를 자리의 한 변이다 */
+const facilityMarkerIcon = (style: FacilityStyle, id: string, size: number) =>
   // 키에 아이콘·색이 없으면 종류를 받기 전에 만든 대체 아이콘이 이 키로 남는다
-  cachedIcon(`facility|${style.icon}|${style.color}|${id}`, () =>
+  cachedIcon(`facility|${style.icon}|${style.color}|${size}|${id}`, () =>
     L.divIcon({
-      className: "",
-      html: `<div class="ku-marker-shape" data-testid="facility-marker-${id}" style="width:34px;height:34px;background:${style.color};border:2px solid var(--ku-marker-ring);border-radius:50% 50% 50% 4px;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 7px rgba(28,25,23,0.28);transform:rotate(-45deg);"><span aria-hidden="true" style="display:flex;transform:rotate(45deg)">${facilityIconSvg(style.icon, 17)}</span></div>`,
-      iconAnchor: [17, 30],
-      popupAnchor: [0, -30],
+      className: "ku-facility-marker",
+      html: `<div class="ku-marker-shape" data-testid="facility-marker-${id}" style="background:${style.color}"><span aria-hidden="true">${facilityIconSvg(style.icon, 14)}</span></div>`,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+      popupAnchor: [0, -38],
     }),
   );
 
@@ -165,12 +172,15 @@ function FacilityMarkers({
   const { lang } = useLanguage();
   const map = useMap();
   const { types } = useFacilityTypes();
+  const project = (facility: MapFacility) =>
+    map.project(L.latLng(facility.lat!, facility.lng!), zoom);
   const groups =
     zoom < 18
-      ? groupByPixelGrid(facilities, (facility) =>
-          map.project(L.latLng(facility.lat!, facility.lng!), zoom),
-        )
+      ? groupByPixelGrid(facilities, project, TOUCH_SIZE)
       : facilities.map((facility) => [facility]);
+  const singles = groups.flatMap((group) => (group.length === 1 ? group : []));
+  const sizes = touchSizes(singles.map(project));
+  const sizeOf = new Map(singles.map(({ id }, index) => [id, sizes[index]]));
 
   return (
     <>
@@ -235,7 +245,7 @@ function FacilityMarkers({
                 {place.tooltip && ` · ${place.tooltip}`}
               </>
             }
-            labelOffset={34}
+            labelOffset={16}
             onHover={(hovered) => onHover(hovered ? key : null)}
             onOpen={() => onOpen(key)}
             // lat/lng는 /api/facilities에서 not-null 필터를 거쳐 항상 존재
@@ -243,6 +253,7 @@ function FacilityMarkers({
             icon={facilityMarkerIcon(
               facilityStyleOf(types, f.facility_types?.code),
               f.id,
+              sizeOf.get(f.id) ?? TOUCH_SIZE,
             )}
             name={facilityMarkerName({
               name,

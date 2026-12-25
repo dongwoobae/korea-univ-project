@@ -36,6 +36,11 @@ function closeStrayTooltip({ target }: { target: L.Marker }) {
     target.closeTooltip();
 }
 
+/** 정보창이 열린 마커에 표시를 단다. 열린 모양은 CSS가 정해 아이콘을 다시 그리지 않고 커진다 */
+function markOpen(marker: L.Marker, open: boolean) {
+  marker.getElement()?.classList.toggle("ku-marker--open", open);
+}
+
 /** 공개 지도의 마커. 이름과 키보드 누름을 맡는다(docs/specs/2026-12-22-ux-improvements-design.md 7·8장) */
 export default function MapMarker({
   name,
@@ -63,7 +68,10 @@ export default function MapMarker({
 
   // Leaflet은 divIcon의 alt를 버린다. title은 브라우저 툴팁이 이름표와 겹쳐 쓰지 않는다
   useEffect(() => {
-    markerRef.current?.getElement()?.setAttribute("aria-label", name);
+    const marker = markerRef.current;
+    marker?.getElement()?.setAttribute("aria-label", name);
+    // 아이콘을 갈아 끼우면 Leaflet이 class를 새로 쓴다. 정보창이 열린 채면 다시 단다
+    if (marker) markOpen(marker, marker.isPopupOpen());
   }, [name, icon]);
 
   function pressByKeyboard({ originalEvent, target }: L.LeafletKeyboardEvent) {
@@ -90,8 +98,10 @@ export default function MapMarker({
         popupopen: ({ target, popup }) => {
           (target as L.Marker).closeTooltip();
           markerPopupOpened(target, popup, itemKeys[0], name);
+          markOpen(target, true);
           onOpen?.();
         },
+        popupclose: ({ target }) => markOpen(target, false),
         tooltipopen: closeStrayTooltip,
         mouseover: () => onHover?.(true),
         mouseout: () => onHover?.(false),
