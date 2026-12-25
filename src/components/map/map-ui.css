@@ -1258,6 +1258,16 @@
   color: var(--ku-crimson-600);
   background: var(--ku-crimson-100);
 }
+/* 꺼져 있어도 다른 버튼과 구분되고, 켜면 바탕을 채운다(docs/specs/2026-12-24-ux-remaining-design.md 2장) */
+.ku-map-action--slope {
+  border: 1.5px solid var(--ku-accent-border);
+  color: var(--ku-accent-text);
+}
+.ku-map-action--slope[aria-pressed="true"] {
+  border-color: var(--ku-accent-border);
+  color: #fff;
+  background: var(--ku-accent);
+}
 .ku-map-action[aria-disabled="true"] {
   color: var(--ku-text-3);
   cursor: default;

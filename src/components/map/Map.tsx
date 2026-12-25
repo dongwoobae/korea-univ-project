@@ -51,11 +51,12 @@ import FavoritesList, { type FacilityFavorite } from "./FavoritesList";
 import LanguageSwitcher, { LANG_BUTTONS } from "./LanguageSwitcher";
 import ThemeToggleButton from "./ThemeToggleButton";
 import SlopeLayer from "./SlopeLayer";
+import SlopeButton from "./SlopeButton";
 import SlopeLegend from "./SlopeLegend";
 import FacilityMarkers from "./FacilityMarkers";
 import LandmarkMarkers from "./LandmarkMarkers";
 import SubwayMarkers from "./SubwayMarkers";
-import { LANDMARK_CATEGORY_ICON, SlopeLineIcon } from "./iconography";
+import { LANDMARK_CATEGORY_ICON } from "./iconography";
 import PopupInsets, { currentInsets } from "./PopupInsets";
 import PopupRequests, {
   cancelPopupRequest,
@@ -1321,11 +1322,6 @@ export default function Map() {
       {quickBarReady && (
         <FacilityQuickBar
           types={facilityTypes}
-          slope={
-            layout === "bar"
-              ? { active: showSlope, onToggle: toggleSlope }
-              : undefined
-          }
           activeTypes={activeTypes}
           onToggle={toggleFacilityType}
           layout={layout}
@@ -1539,6 +1535,7 @@ export default function Map() {
               <Minus size={19} aria-hidden="true" />
             </button>
           </div>
+          <SlopeButton active={showSlope} onToggle={toggleSlope} />
           {/* 세로 좁은 화면은 열 위쪽 — 아래쪽은 경사도 범례와 높이가 겹친다(docs/specs/2026-10-28-font-scale-design.md 1.2) */}
           {isMobile && <FontScaleControl />}
           <button
@@ -1584,17 +1581,6 @@ export default function Map() {
                 <span className="ku-map-action-label">
                   {tileMode === "street" ? t("tileSatellite") : t("tileStreet")}
                 </span>
-              </button>
-              <button
-                className="ku-map-action ku-map-action--labeled"
-                type="button"
-                onClick={toggleSlope}
-                aria-pressed={showSlope}
-                title={t("slopeToggle")}
-                aria-label={t("slopeToggle")}
-              >
-                <SlopeLineIcon size={19} aria-hidden="true" />
-                <span className="ku-map-action-label">{t("slopeToggle")}</span>
               </button>
               <button
                 className="ku-map-action ku-map-action--labeled"
