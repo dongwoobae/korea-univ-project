@@ -90,8 +90,12 @@ export default function MapMarker({
         popupopen: ({ target, popup }) => {
           (target as L.Marker).closeTooltip();
           markerPopupOpened(target, popup, itemKeys[0], name);
+          // 아이콘을 갈아 끼우면 마커 요소가 새로 생겨 초점을 잃는다. 모양만 바꾼다
+          target.getElement()?.classList.add("ku-marker--open");
           onOpen?.();
         },
+        popupclose: ({ target }) =>
+          target.getElement()?.classList.remove("ku-marker--open"),
         tooltipopen: closeStrayTooltip,
         mouseover: () => onHover?.(true),
         mouseout: () => onHover?.(false),

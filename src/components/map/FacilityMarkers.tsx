@@ -34,14 +34,18 @@ function cachedIcon(key: string, create: () => L.DivIcon) {
   return icon;
 }
 
+/** 평소에는 좌표에 가운데를 둔 작은 원이고, 정보창이 열리면 끝이 좌표를 가리키는 핀이 된다. 모양은 map-ui.css의
+ * .ku-facility-marker가 정한다(docs/specs/2026-12-24-ux-remaining-design.md 5장). `iconSize`를 주지 않아야 초점이 올 때 Leaflet이
+ * 지도를 옮길지 재는 자리가 PopupRequests의 wouldPan과 같다 */
 const facilityMarkerIcon = (style: FacilityStyle, id: string) =>
   // 키에 아이콘·색이 없으면 종류를 받기 전에 만든 대체 아이콘이 이 키로 남는다
   cachedIcon(`facility|${style.icon}|${style.color}|${id}`, () =>
     L.divIcon({
-      className: "",
-      html: `<div class="ku-marker-shape" data-testid="facility-marker-${id}" style="width:34px;height:34px;background:${style.color};border:2px solid var(--ku-marker-ring);border-radius:50% 50% 50% 4px;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 7px rgba(28,25,23,0.28);transform:rotate(-45deg);"><span aria-hidden="true" style="display:flex;transform:rotate(45deg)">${facilityIconSvg(style.icon, 17)}</span></div>`,
-      iconAnchor: [17, 30],
-      popupAnchor: [0, -30],
+      className: "ku-facility-marker",
+      html: `<div class="ku-marker-shape" data-testid="facility-marker-${id}" style="background:${style.color}"><span aria-hidden="true">${facilityIconSvg(style.icon, 14)}</span></div>`,
+      iconSize: undefined,
+      iconAnchor: [22, 22],
+      popupAnchor: [0, -38],
     }),
   );
 
@@ -147,6 +151,9 @@ const FacilityPopup = memo(function FacilityPopup({
   );
 });
 
+/** 누를 자리의 지름. 이보다 가까우면 묶는다 */
+const TOUCH_SIZE = 44;
+
 interface FacilityMarkersProps {
   /** 보일 시설만 */
   facilities: MapFacility[];
@@ -167,8 +174,11 @@ function FacilityMarkers({
   const { types } = useFacilityTypes();
   const groups =
     zoom < 18
-      ? groupByPixelGrid(facilities, (facility) =>
-          map.project(L.latLng(facility.lat!, facility.lng!), zoom),
+      ? groupByPixelGrid(
+          facilities,
+          (facility) =>
+            map.project(L.latLng(facility.lat!, facility.lng!), zoom),
+          TOUCH_SIZE,
         )
       : facilities.map((facility) => [facility]);
 
@@ -235,7 +245,7 @@ function FacilityMarkers({
                 {place.tooltip && ` · ${place.tooltip}`}
               </>
             }
-            labelOffset={34}
+            labelOffset={16}
             onHover={(hovered) => onHover(hovered ? key : null)}
             onOpen={() => onOpen(key)}
             // lat/lng는 /api/facilities에서 not-null 필터를 거쳐 항상 존재

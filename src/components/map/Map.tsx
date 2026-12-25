@@ -1077,8 +1077,8 @@ export default function Map() {
     mapToMove()?.fitBounds(bounds, {
       maxZoom: 18,
       animate: true,
-      // 위는 마커 그림 높이(34px)까지 비운다
-      paddingTopLeft: [left, top + 34],
+      // 위는 마커 그림(반지름 21px 묶음)까지 비운다
+      paddingTopLeft: [left, top + 22],
       paddingBottomRight: [right, bottom],
     });
   }
