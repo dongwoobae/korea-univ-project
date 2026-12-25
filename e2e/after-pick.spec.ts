@@ -175,3 +175,28 @@ test("위성에서는 테마를 바꿔도 사진이 그대로이고 마커 테�
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
   await expect(photo).toHaveAttribute("data-kept", "");
 });
+
+// docs/specs/2026-12-24-ux-remaining-design.md 3장
+for (const { theme, mixed } of [
+  { theme: undefined, mixed: "rgb(71, 85, 105)" },
+  { theme: "dark" as const, mixed: "rgb(100, 116, 139)" },
+])
+  test(`묶음은 한 종류면 그 시설의 색과 아이콘이고, 섞이면 회색이다(${theme ?? "light"})`, async ({
+    page,
+  }) => {
+    const state = await installMockBackend(page, { theme });
+    const ramp = state.facilities.find(({ id }) => id === "f-installed")!;
+    state.facilities.push({ ...ramp, id: "f-near", lat: 37.58945 });
+    await openMap(page);
+    const cluster = page.getByTestId("facility-marker-cluster");
+
+    await quick(page, "경사로").click();
+    await expect(cluster).toHaveCount(1);
+    await expect(cluster).toHaveCSS("background-color", "rgb(178, 86, 23)");
+    await expect(cluster.locator(".lucide-trending-up")).toBeVisible();
+
+    await quick(page, "엘리베이터").click();
+    await expect(cluster).toHaveCount(1);
+    await expect(cluster).toHaveCSS("background-color", mixed);
+    await expect(cluster.locator(".lucide-accessibility")).toBeVisible();
+  });

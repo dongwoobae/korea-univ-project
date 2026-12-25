@@ -4,6 +4,8 @@ import {
   FACILITY_ICON_CHOICES,
   FACILITY_ICON_SVG,
   FALLBACK_FACILITY_STYLE,
+  MIXED_FACILITY_STYLE,
+  facilityGroupStyle,
   facilityIconSvg,
   facilityStyleOf,
   isFacilityIconKey,
@@ -91,6 +93,30 @@ describe("facilityStyleOf", () => {
 
   it("마이그레이션 전처럼 칸이 없는 행도 대체값이다", () => {
     expect(facilityStyleOf(types, "before_migration")).toEqual(
+      FALLBACK_FACILITY_STYLE,
+    );
+  });
+});
+
+describe("facilityGroupStyle", () => {
+  it("한 종류만 묶였으면 그 종류의 아이콘·색이다", () => {
+    expect(facilityGroupStyle(types, ["ramp", "ramp"])).toEqual({
+      icon: "trending-up",
+      color: "#B25617",
+    });
+  });
+
+  it("종류가 섞이면 섞인 묶음의 아이콘·색이다", () => {
+    expect(facilityGroupStyle(types, ["ramp", "ramp", "odd_icon"])).toEqual(
+      MIXED_FACILITY_STYLE,
+    );
+  });
+
+  it("모르는 종류끼리 묶이면 대체값이다", () => {
+    expect(facilityGroupStyle(types, ["unknown", "unknown"])).toEqual(
+      FALLBACK_FACILITY_STYLE,
+    );
+    expect(facilityGroupStyle(types, [null, undefined])).toEqual(
       FALLBACK_FACILITY_STYLE,
     );
   });

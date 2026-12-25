@@ -3,6 +3,7 @@
   --ku-menu-bar-height: 60px;
   /* 지도 마커. 마커 HTML은 캐시되어 값을 박으면 모드를 바꿔도 남는다 */
   --ku-marker-ring: #fff;
+  --ku-cluster-mixed: #475569;
   --ku-landmark-bg: #fff;
   --ku-landmark-label: #7a5c16;
   --ku-landmark-label-bg: rgba(255, 255, 255, 0.92);
@@ -41,6 +42,7 @@
    (docs/specs/2026-12-22-ux-improvements-design.md 6장) */
 .ku-map-shell[data-dark-map="true"] {
   --ku-marker-ring: #8f8780;
+  --ku-cluster-mixed: #64748b;
   --ku-landmark-bg: var(--ku-surface);
   --ku-landmark-label: #e3b861;
   --ku-landmark-label-bg: color-mix(
@@ -1343,7 +1345,6 @@
   border: 3px solid var(--ku-marker-ring);
   border-radius: 50%;
   color: #fff;
-  background: #8c0000;
   box-shadow: 0 2px 9px rgba(28, 25, 23, 0.32);
 }
 .ku-marker-cluster--landmark {

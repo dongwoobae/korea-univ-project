@@ -8,12 +8,12 @@ import type { MapFacility } from "@/types/domain";
 import { useLanguage } from "@/lib/LanguageContext";
 import { groupByPixelGrid } from "@/lib/mapMarkerLayout";
 import {
+  facilityGroupStyle,
   facilityIconSvg,
   facilityStyleOf,
   type FacilityStyle,
 } from "@/lib/facilityStyleCatalog";
 import { useFacilityTypes } from "@/lib/facilityTypesStore";
-import { FACILITY_CLUSTER_ICON_SVG, sizedIconSvg } from "@/lib/mapIcons";
 import MapMarker from "./MapMarker";
 import { facilityPlace, facilityPlaceLabel } from "./facilityDisplay";
 import { facilityMarkerName } from "./markerName";
@@ -44,11 +44,11 @@ const facilityMarkerIcon = (style: FacilityStyle, id: string) =>
     }),
   );
 
-const facilityClusterIcon = (count: number) =>
-  cachedIcon(`cluster|${count}`, () =>
+const facilityClusterIcon = (style: FacilityStyle, count: number) =>
+  cachedIcon(`cluster|${style.icon}|${style.color}|${count}`, () =>
     L.divIcon({
       className: "",
-      html: `<div class="ku-marker-shape ku-marker-cluster" data-testid="facility-marker-cluster"><span aria-hidden="true" style="display:flex">${sizedIconSvg(FACILITY_CLUSTER_ICON_SVG, 16)}</span><strong>${count}</strong></div>`,
+      html: `<div class="ku-marker-shape ku-marker-cluster" data-testid="facility-marker-cluster" style="background:${style.color}"><span aria-hidden="true" style="display:flex">${facilityIconSvg(style.icon, 16)}</span><strong>${count}</strong></div>`,
       iconSize: [42, 42],
       iconAnchor: [21, 21],
     }),
@@ -161,7 +161,13 @@ function FacilityMarkers({
             <MapMarker
               key={`facility-cluster-${group.map((item) => item.id).join("-")}`}
               position={bounds.getCenter()}
-              icon={facilityClusterIcon(group.length)}
+              icon={facilityClusterIcon(
+                facilityGroupStyle(
+                  types,
+                  group.map((facility) => facility.facility_types?.code),
+                ),
+                group.length,
+              )}
               name={`${group.length} ${localized("시설", "facilities", "个设施", lang)}`}
               itemKeys={group.map(({ id }) => `facility-${id}`)}
               zIndexOffset={520}

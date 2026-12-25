@@ -124,6 +124,12 @@ export const FALLBACK_FACILITY_STYLE: FacilityStyle = {
   color: "#666666",
 };
 
+/** 여러 종류가 섞인 묶음. 어두운 지도에서 달라져 색은 map-ui.css가 정한다(docs/specs/2026-12-24-ux-remaining-design.md 3장) */
+export const MIXED_FACILITY_STYLE: FacilityStyle = {
+  icon: "accessibility",
+  color: "var(--ku-cluster-mixed)",
+};
+
 const HEX_COLOR = /^#[0-9A-F]{6}$/;
 
 export function isFacilityIconKey(value: unknown): value is FacilityIconKey {
@@ -150,6 +156,17 @@ export function facilityStyleOf(
         ? type.color
         : FALLBACK_FACILITY_STYLE.color,
   };
+}
+
+/** 묶음의 아이콘·색. 한 종류만 묶였으면 그 종류를 따른다 */
+export function facilityGroupStyle(
+  types: Parameters<typeof facilityStyleOf>[0],
+  codes: readonly (string | null | undefined)[],
+): FacilityStyle {
+  const [first] = codes;
+  return codes.every((code) => (code ?? null) === (first ?? null))
+    ? facilityStyleOf(types, first)
+    : MIXED_FACILITY_STYLE;
 }
 
 export function facilityIconSvg(icon: string, size: number): string {
