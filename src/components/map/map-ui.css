@@ -1544,6 +1544,15 @@
   display: grid;
   place-items: center;
 }
+/* 넓은 자리는 손가락 몫이다. 마우스까지 받으면 옆의 경사도 선과 건물을 투명한 상자가 가로챈다 */
+@media (hover: hover) and (pointer: fine) {
+  .ku-map-shell .leaflet-marker-icon.ku-facility-marker {
+    pointer-events: none;
+  }
+  .ku-map-shell .ku-facility-marker .ku-marker-shape {
+    pointer-events: auto;
+  }
+}
 .ku-facility-marker .ku-marker-shape {
   display: grid;
   place-items: center;

@@ -99,18 +99,23 @@ test("시설은 좌표에 가운데를 둔 24px 원이고, 누른 것만 끝이 
     .toBe(24);
 });
 
-test("보이는 원보다 넓은 44px 자리에서 눌린다", async ({ page }) => {
+test("마우스는 보이는 원만 눌려 옆의 경사도 선을 누를 수 있다", async ({
+  page,
+}) => {
   await openMap(page);
   await quick(page, "경사로").click();
   await expect(pin(page, "f-installed")).toBeVisible();
   const { centerX, centerY } = await box(page, "f-installed");
-  const touch = (await page
-    .locator(".ku-facility-marker")
-    .first()
-    .boundingBox())!;
-  expect([touch.width, touch.height]).toEqual([44, 44]);
-  await page.mouse.click(centerX + 20, centerY - 20);
-  await expect(popup(page)).toContainText("중앙광장 경사로");
+  const hits = (x: number, y: number) =>
+    page.evaluate(
+      ([x, y]) =>
+        Boolean(
+          document.elementFromPoint(x, y)?.closest(".ku-facility-marker"),
+        ),
+      [x, y],
+    );
+  expect(await hits(centerX + 9, centerY)).toBe(true);
+  expect(await hits(centerX + 18, centerY)).toBe(false);
 });
 
 /** 확대 18에서 가로로 약 28px 떨어진 경사로 둘. 이 확대부터는 묶지 않는다 */
@@ -138,20 +143,35 @@ async function openNeighbors(page: Page) {
 const marker = (page: Page, id: string) =>
   page.locator(".ku-facility-marker", { has: pin(page, id) });
 
-test("가까운 두 시설은 보이는 원 어디를 눌러도 제 정보창이 열린다", async ({
-  page,
-}) => {
-  await openNeighbors(page);
-  for (const [id, toward, name] of [
-    ["f-installed", 10, "중앙광장 경사로"],
-    ["f-beside", -10, "옆 경사로"],
-  ] as const) {
-    const { centerX, centerY } = await box(page, id);
-    await page.mouse.click(centerX + toward, centerY);
-    await expect(popup(page)).toContainText(name);
-    await page.keyboard.press("Escape");
-    await expect(popup(page)).toHaveCount(0);
-  }
+test.describe("손가락", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("보이는 원보다 넓은 44px 자리에서 눌린다", async ({ page }) => {
+    await openMap(page);
+    await quick(page, "경사로").tap();
+    await expect(pin(page, "f-installed")).toBeVisible();
+    const touch = (await marker(page, "f-installed").boundingBox())!;
+    expect([touch.width, touch.height]).toEqual([44, 44]);
+    const { centerX, centerY } = await box(page, "f-installed");
+    await page.touchscreen.tap(centerX + 19, centerY - 19);
+    await expect(popup(page)).toContainText("중앙광장 경사로");
+  });
+
+  test("가까운 두 시설은 보이는 원 어디를 눌러도 제 정보창이 열린다", async ({
+    page,
+  }) => {
+    await openNeighbors(page);
+    for (const [id, toward, name] of [
+      ["f-installed", 10, "중앙광장 경사로"],
+      ["f-beside", -10, "옆 경사로"],
+    ] as const) {
+      const { centerX, centerY } = await box(page, id);
+      await page.touchscreen.tap(centerX + toward, centerY);
+      await expect(popup(page)).toContainText(name);
+      await page.keyboard.press("Escape");
+      await expect(popup(page)).toHaveCount(0);
+    }
+  });
 });
 
 test("정보창이 열린 채 누를 자리가 바뀌어도 핀으로 남는다", async ({
