@@ -1,4 +1,4 @@
-import { Accessibility, Sparkles, TrainFront } from "lucide-static";
+import { Sparkles, TrainFront } from "lucide-static";
 import type { IconNode } from "lucide-react";
 
 /**
@@ -47,7 +47,6 @@ export const ELEVATOR_ICON_SVG = iconNodeToSvg("elevator", ELEVATOR_ICON_NODE);
 
 export const LANDMARK_CATEGORY_ICON_SVG = Sparkles;
 export const SUBWAY_ICON_SVG = TrainFront;
-export const FACILITY_CLUSTER_ICON_SVG = Accessibility;
 
 export const LANDMARK_FALLBACK_EMOJI = "✨";
 

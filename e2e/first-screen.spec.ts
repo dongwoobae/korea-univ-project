@@ -149,13 +149,18 @@ test.describe("시안의 첫 화면", () => {
     await page.mouse.click(180, 40);
     await expect(sheet).toHaveCount(0);
     await expect(menuButton(page, /^필터/)).toBeFocused();
-    await expect(
-      quickBar(page).getByRole("button", { name: "경사도" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    // 경사도는 시설이 아니라 보기 방식이라 시설 줄에 없다(docs/specs/2026-12-24-ux-remaining-design.md 2장)
+    await expect(quickBar(page).getByRole("button")).toHaveCount(6);
+    const slope = mapButton(page, "경사도");
+    await expect(slope).toHaveAttribute("aria-pressed", "true");
+    await slope.click();
+    await expect(page.locator(".ku-slope-legend")).toHaveCount(0);
 
     // 필터를 연 채 아래 메뉴를 누르면 바로 넘어간다
     await menuButton(page, /^필터/).click();
-    await expect(sheet).toBeVisible();
+    await expect(
+      sheet.getByRole("switch", { name: "경사도 표시" }),
+    ).not.toBeChecked();
     await menuButton(page, /^검색/).click();
     await expect(page.getByPlaceholder("건물 검색...")).toBeFocused();
     await expect(sheet).toHaveCount(0);
@@ -203,6 +208,12 @@ test.describe("시안의 첫 화면", () => {
     await openMap(page);
     const panel = page.locator(".ku-home-panel");
     await expect(quickBar(page).getByRole("button")).toHaveCount(6);
+    const mapButtons = await page
+      .locator(".ku-map-actions button")
+      .evaluateAll((buttons) =>
+        buttons.map((button) => button.getAttribute("aria-label")),
+      );
+    expect(mapButtons.slice(0, 3)).toEqual(["확대", "축소", "경사도"]);
     await panel.getByRole("button", { name: "휴게실" }).click();
     await expect(panel.locator(".ku-results h3")).toHaveText(
       "장애학생 휴게실 0곳",
@@ -255,6 +266,21 @@ test.describe("시안의 첫 화면", () => {
     await page.getByPlaceholder("건물 검색...").fill("다람쥐길");
     await page.locator('.ku-search-result[data-kind="landmark"]').click();
     await expect(landmark(page)).toHaveCount(1);
+  });
+
+  test("시설 종류를 받지 못해 시설 줄이 없어도 경사도는 켤 수 있다", async ({
+    page,
+  }) => {
+    await installMockBackend(page);
+    await page.route("**/rest/v1/facility_types*", (route) =>
+      route.fulfill({ status: 500, body: "{}" }),
+    );
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openMap(page);
+    await expect(page.locator(".ku-map-error")).toBeVisible();
+    await expect(page.locator(".ku-quick-bar")).toHaveCount(0);
+    await mapButton(page, "경사도").click();
+    await expect(page.locator(".ku-slope-legend")).toBeVisible();
   });
 
   test("시설을 받지 못하면 목록이 다시 시도를 보이고, 성공하면 고르라고 안내한다", async ({
@@ -311,6 +337,35 @@ test.describe("상단 시설 줄(설계 1장)", () => {
     await expect(inFilter).toHaveAttribute("aria-pressed", "true");
     await inFilter.click();
     await expect(inBar).toHaveAttribute("aria-pressed", "false");
+  });
+
+  // docs/specs/2026-12-24-ux-remaining-design.md 1장
+  test("켠 시설은 지도와 같은 색 테두리와 ✓로 알아본다", async ({ page }) => {
+    await installMockBackend(page);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openMap(page);
+    const colors = {
+      경사로: "rgb(178, 86, 23)",
+      엘리베이터: "rgb(45, 95, 176)",
+    };
+    const expectColored = async (scope: Locator) => {
+      for (const [name, color] of Object.entries(colors)) {
+        const button = scope.getByRole("button", { name });
+        await expect(button).toHaveCSS("border-top-color", color);
+        await expect(button.locator(".ku-type-check")).toBeVisible();
+      }
+    };
+    await expect(page.locator(".ku-type-check")).toHaveCount(0);
+    for (const name of Object.keys(colors))
+      await quickBar(page).getByRole("button", { name }).click();
+    await expectColored(quickBar(page));
+    // 줄이 넘친 것을 잘라 위로 나온 ✓가 깎이지 않아야 한다
+    const check = await rect(quickBar(page).locator(".ku-type-check").first());
+    const track = await rect(quickBar(page));
+    expect(check.top).toBeGreaterThanOrEqual(track.top);
+
+    await menuButton(page, /^필터/).click();
+    await expectColored(filterPanel(page));
   });
 
   for (const lang of ["en"])
@@ -452,6 +507,7 @@ test.describe("모바일 지도 버튼(설계 4장)", () => {
       expect(names).toEqual([
         "확대",
         "축소",
+        "경사도",
         "글자 크기",
         "현 위치",
         "피드백 보내기",

@@ -58,9 +58,8 @@ async function seedFavorite(page: Page) {
 
 /** check()·uncheck()처럼 누르기 전과 뒤의 상태를 함께 본다 */
 async function setSlope(page: Page, on: boolean, name = "경사도") {
-  // 모바일의 경사도는 상단 줄에 있다
   const button = page
-    .locator(".ku-quick-bar")
+    .locator(".ku-map-actions")
     .getByRole("button", { name, exact: true });
   await expect(button).toHaveAttribute("aria-pressed", String(!on));
   await button.click();
@@ -81,6 +80,7 @@ test.describe("글자 크기 — 버튼", () => {
   const MOBILE_NAMES = [
     "확대",
     "축소",
+    "경사도",
     "글자 크기",
     "현 위치",
     "피드백 보내기",
@@ -304,6 +304,7 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
       panels: [/^Search/, /^Favorites/, /^List/],
       sections: ["Accessible facilities", "Campus Areas"],
       slope: "Slope",
+      ramp: "Ramp",
       fontScale: "Text size",
       placeholder: "Search buildings...",
       library: "Central Library",
@@ -348,6 +349,14 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
           await nav.getByRole("button", { name }).click();
           await expect(panel).toHaveCount(0);
         }
+
+        const ramp = page
+          .locator(".ku-quick-bar")
+          .getByRole("button", { name: names.ramp });
+        await ramp.click();
+        const checkBox = (await ramp.locator(".ku-type-check").boundingBox())!;
+        const nameBox = (await ramp.getByText(names.ramp).boundingBox())!;
+        expect(overlaps(checkBox, nameBox), "✓와 이름").toBe(false);
 
         await setSlope(page, true, names.slope);
         const legend = page.locator(".ku-slope-legend");

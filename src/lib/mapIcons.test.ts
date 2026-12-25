@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   ELEVATOR_ICON_SVG,
-  FACILITY_CLUSTER_ICON_SVG,
   LANDMARK_CATEGORY_ICON_SVG,
   LANDMARK_FALLBACK_EMOJI,
   SUBWAY_ICON_SVG,
@@ -51,10 +50,9 @@ describe("sizedIconSvg", () => {
 });
 
 describe("마커 전용 아이콘", () => {
-  it("명소·지하철·시설 클러스터 아이콘을 노출한다", () => {
+  it("명소·지하철 아이콘을 노출한다", () => {
     expect(LANDMARK_CATEGORY_ICON_SVG).toContain("lucide-sparkles");
     expect(SUBWAY_ICON_SVG).toContain("lucide-train-front");
-    expect(FACILITY_CLUSTER_ICON_SVG).toContain("lucide-accessibility");
   });
 });
 

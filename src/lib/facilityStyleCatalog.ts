@@ -124,6 +124,12 @@ export const FALLBACK_FACILITY_STYLE: FacilityStyle = {
   color: "#666666",
 };
 
+/** 여러 종류가 섞인 묶음. 어두운 지도에서 달라져 색은 map-ui.css가 정한다(docs/specs/2026-12-24-ux-remaining-design.md 3장) */
+export const MIXED_FACILITY_STYLE: FacilityStyle = {
+  icon: "accessibility",
+  color: "var(--ku-cluster-mixed)",
+};
+
 const HEX_COLOR = /^#[0-9A-F]{6}$/;
 
 export function isFacilityIconKey(value: unknown): value is FacilityIconKey {
@@ -150,6 +156,40 @@ export function facilityStyleOf(
         ? type.color
         : FALLBACK_FACILITY_STYLE.color,
   };
+}
+
+/** 어두운 바탕의 글자·테두리에 쓸 밝은 색. 흰색을 섞으면 탁해져 초록과 청록이 비슷해지므로 색상(H)을 두고 밝기만 올린다
+ * (docs/specs/2026-12-24-ux-remaining-design.md 1장) */
+export function facilityDarkColor(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const range = max - min;
+  const lightness = 0.7;
+  const saturation = range
+    ? Math.min(range / (255 - Math.abs(max + min - 255)), 0.7)
+    : 0;
+  const chroma = 2 * saturation * (1 - lightness);
+  return `#${[r, g, b]
+    .map((channel) => {
+      const position = range ? (channel - min) / range : 0;
+      return Math.round(255 * (lightness + chroma * (position - 0.5)))
+        .toString(16)
+        .padStart(2, "0")
+        .toUpperCase();
+    })
+    .join("")}`;
+}
+
+/** 묶음의 아이콘·색. 한 종류만 묶였으면 그 종류를 따른다 */
+export function facilityGroupStyle(
+  types: Parameters<typeof facilityStyleOf>[0],
+  codes: readonly (string | null | undefined)[],
+): FacilityStyle {
+  const [first] = codes;
+  return codes.every((code) => (code ?? null) === (first ?? null))
+    ? facilityStyleOf(types, first)
+    : MIXED_FACILITY_STYLE;
 }
 
 export function facilityIconSvg(icon: string, size: number): string {

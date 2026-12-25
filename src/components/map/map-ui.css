@@ -3,6 +3,7 @@
   --ku-menu-bar-height: 60px;
   /* 지도 마커. 마커 HTML은 캐시되어 값을 박으면 모드를 바꿔도 남는다 */
   --ku-marker-ring: #fff;
+  --ku-cluster-mixed: #475569;
   --ku-landmark-bg: #fff;
   --ku-landmark-label: #7a5c16;
   --ku-landmark-label-bg: rgba(255, 255, 255, 0.92);
@@ -41,6 +42,7 @@
    (docs/specs/2026-12-22-ux-improvements-design.md 6장) */
 .ku-map-shell[data-dark-map="true"] {
   --ku-marker-ring: #8f8780;
+  --ku-cluster-mixed: #64748b;
   --ku-landmark-bg: var(--ku-surface);
   --ku-landmark-label: #e3b861;
   --ku-landmark-label-bg: color-mix(
@@ -543,7 +545,21 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
+/* 글자와 테두리에 쓰는 시설 색. 관리자가 고를 수 있는 색 10개가 모두 글자 대비 4.5:1을 넘는 농도다
+   (docs/specs/2026-12-24-ux-remaining-design.md 1장) */
+.ku-facility-tile,
+.ku-facility-pill {
+  --ku-type-fg: var(--ku-type-color);
+  --ku-type-tint: 6%;
+  --ku-type-check: #fff;
+}
+:root[data-theme="dark"] :is(.ku-facility-tile, .ku-facility-pill) {
+  --ku-type-fg: var(--ku-type-color-dark);
+  --ku-type-tint: 16%;
+  --ku-type-check: #1c1917;
+}
 .ku-facility-tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -551,14 +567,18 @@
   min-height: 50px;
   gap: 4px;
   padding: 6px 2px;
-  border: 1px solid transparent;
+  border: 1px solid var(--ku-border);
   border-radius: var(--ku-round-tile);
   color: var(--ku-text-1);
-  background: var(--ku-tile);
+  background: var(--ku-surface);
   cursor: pointer;
   font-size: calc(11.5px * var(--ku-fs, 1));
   font-weight: 600;
   line-height: 1.2;
+}
+.ku-facility-tile > svg,
+.ku-facility-pill > svg {
+  color: var(--ku-type-fg);
 }
 .ku-facility-tile span {
   max-width: 100%;
@@ -595,10 +615,31 @@
   border-color: var(--ku-border);
 }
 .ku-map-shell :is(.ku-facility-tile, .ku-facility-pill)[aria-pressed="true"] {
-  border-color: var(--ku-accent-border);
-  color: #fff;
-  background: var(--ku-accent);
+  border-color: var(--ku-type-fg);
+  color: var(--ku-type-fg);
+  background: color-mix(
+    in srgb,
+    var(--ku-type-fg) var(--ku-type-tint),
+    var(--ku-surface)
+  );
   font-weight: 700;
+}
+/* 색만으로 알리지 않는다. 상단 줄은 위 여백 6px 안에서만 밖으로 나갈 수 있다 */
+.ku-type-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  color: var(--ku-type-check);
+  background: var(--ku-type-fg);
+}
+.ku-facility-pill .ku-type-check {
+  top: -5px;
+  right: -3px;
 }
 /* 보이는 크기는 시안대로 두고 누를 수 있는 자리만 44px로 넓힌다 */
 .ku-facility-pill::after,
@@ -1219,6 +1260,16 @@
   color: var(--ku-crimson-600);
   background: var(--ku-crimson-100);
 }
+/* 꺼져 있어도 다른 버튼과 구분되고, 켜면 바탕을 채운다(docs/specs/2026-12-24-ux-remaining-design.md 2장) */
+.ku-map-action--slope {
+  border: 1.5px solid var(--ku-accent-border);
+  color: var(--ku-accent-text);
+}
+.ku-map-action--slope[aria-pressed="true"] {
+  border-color: var(--ku-accent-border);
+  color: #fff;
+  background: var(--ku-accent);
+}
 .ku-map-action[aria-disabled="true"] {
   color: var(--ku-text-3);
   cursor: default;
@@ -1294,7 +1345,6 @@
   border: 3px solid var(--ku-marker-ring);
   border-radius: 50%;
   color: #fff;
-  background: #8c0000;
   box-shadow: 0 2px 9px rgba(28, 25, 23, 0.32);
 }
 .ku-marker-cluster--landmark {
