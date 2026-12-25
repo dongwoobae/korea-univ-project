@@ -7,17 +7,14 @@ import type {
   BuildingWithCollege,
   FacilityWithType,
   BuildingPhoto,
-  Favorite,
 } from "@/types/domain";
 import SidePanelHeader from "@/components/sidepanel/SidePanelHeader";
 import PhotoCarousel from "@/components/sidepanel/PhotoCarousel";
 import FacilityList from "@/components/sidepanel/FacilityList";
 import FacilityRequestModal from "@/components/sidepanel/FacilityRequestModal";
 import { getPolygonRingCenter } from "@/lib/polygonCenter";
-import {
-  BUILDING_FAVORITES_KEY,
-  hasSavedFavorites,
-} from "@/lib/facilityFavorites";
+import { useFavoriteActions } from "@/components/map/useFavoriteActions";
+import { isBuildingFavorite, useFavorites } from "@/lib/favorites";
 import { useSheetDrag } from "@/lib/useSheetDrag";
 import { isCompactLandscape, isCompactViewport } from "@/lib/viewport";
 import type { Feature, Polygon } from "geojson";
@@ -28,18 +25,6 @@ export type SidePanelPhoto = Pick<
 >;
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
-
-function loadFavorites(): Favorite[] {
-  try {
-    return JSON.parse(localStorage.getItem(BUILDING_FAVORITES_KEY) ?? "[]");
-  } catch {
-    return [];
-  }
-}
-
-function saveFavorites(list: Favorite[]) {
-  localStorage.setItem(BUILDING_FAVORITES_KEY, JSON.stringify(list));
-}
 
 const TTS_LANG_MAP = { ko: "ko-KR", en: "en-US", zh: "zh-CN" };
 
@@ -64,11 +49,9 @@ export default function SidePanel({
     facilities: false,
     photos: false,
   });
-  const [isFavorite, setIsFavorite] = useState(() =>
-    buildingId
-      ? loadFavorites().some((favorite) => favorite.id === buildingId)
-      : false,
-  );
+  const favorites = useFavorites();
+  const { toggleBuilding } = useFavoriteActions();
+  const facilityIds = facilities.map(({ id }) => id);
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" ? isCompactViewport() : false,
   );
@@ -171,25 +154,6 @@ export default function SidePanel({
     if (lang === "zh")
       return facilityTypes.label_zh ?? facilityTypes.label ?? "";
     return facilityTypes.label ?? "";
-  }
-
-  function toggleFavorite() {
-    const favs = loadFavorites();
-    const isFirstTime = !hasSavedFavorites();
-    const next = isFavorite
-      ? favs.filter((f) => f.id !== buildingId)
-      : [...favs, { id: buildingId, name: buildingName }];
-    saveFavorites(next);
-    window.dispatchEvent(new Event("favoritesUpdated"));
-    setIsFavorite(!isFavorite);
-
-    if (isFirstTime && !isFavorite) {
-      window.dispatchEvent(
-        new CustomEvent("showToast", {
-          detail: { message: t("favoriteSavedMsg"), type: "info" },
-        }),
-      );
-    }
   }
 
   function buildTtsText() {
@@ -313,13 +277,19 @@ export default function SidePanel({
           lang={lang}
           isSpeaking={isSpeaking}
           loading={loading}
-          isFavorite={isFavorite}
+          isFavorite={isBuildingFavorite(favorites, buildingId, facilityIds)}
           onTts={handleTts}
           // 사이트 키가 없으면 버튼을 숨긴다 — 배포와 환경 변수 등록 순서가 어긋나도 실패하는 버튼이 보이지 않는다.
           onRequestFacility={
             TURNSTILE_SITE_KEY ? () => setRequestOpen(true) : undefined
           }
-          onToggleFavorite={toggleFavorite}
+          onToggleFavorite={() =>
+            toggleBuilding(
+              { id: buildingId, name: buildingName },
+              facilityIds,
+              displayName,
+            )
+          }
           onClose={onClose}
           t={t}
         />
@@ -341,6 +311,7 @@ export default function SidePanel({
           error={errors.facilities}
           onRetry={fetchData}
           facilities={facilities}
+          building={{ id: buildingId, name: buildingName }}
           lang={lang}
           getFacilityLabel={getFacilityLabel}
           lastUpdated={building?.last_updated}

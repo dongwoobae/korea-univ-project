@@ -1,5 +1,5 @@
 import type { LangCode } from "@/lib/translations";
-import type { FacilityType } from "@/types/domain";
+import type { FacilityType, Favorite, MapFacility } from "@/types/domain";
 
 /** 시안의 짧은 이름. 여기 없는 종류는 DB 이름을 쓴다(docs/specs/2026-12-23-ux-mockup-match-design.md 2장) */
 const DISPLAY: Record<
@@ -83,4 +83,52 @@ export function facilityPlace({
     detail: level ?? custom ?? "",
     tooltip: level ? `${level} ${placeLabel}` : (custom ?? placeLabel),
   };
+}
+
+/** 번역이 없으면 한국어다 */
+export function localizedValue(
+  ko: string | null | undefined,
+  en: string | null | undefined,
+  zh: string | null | undefined,
+  lang: LangCode,
+) {
+  return (lang === "en" ? en : lang === "zh" ? zh : ko) ?? ko;
+}
+
+/** 지도 데이터의 시설 하나를 목록과 이름표의 도막으로 */
+export function localizedPlace(facility: MapFacility, lang: LangCode) {
+  const type = facility.facility_types ?? {};
+  return facilityPlace({
+    building: localizedValue(
+      facility.buildings?.name,
+      facility.buildings?.name_en,
+      undefined,
+      lang,
+    ),
+    floor: localizedValue(
+      facility.floor_info,
+      facility.floor_info_en,
+      facility.floor_info_zh,
+      lang,
+    ),
+    name: localizedValue(
+      facility.name,
+      facility.name_en,
+      facility.name_zh,
+      lang,
+    ),
+    placeLabel: facilityPlaceLabel(type, lang),
+    dbTypeLabel:
+      localizedValue(type.label, type.label_en, type.label_zh, lang) ?? "",
+  });
+}
+
+/** 즐겨찾기에 함께 담을 건물. 독립 시설이면 null. 저장하는 이름은 한국어다 */
+export function facilityBuilding(
+  facility: Pick<MapFacility, "building_id" | "buildings">,
+): Favorite | null {
+  const name = facility.buildings?.name;
+  return facility.building_id !== null && name
+    ? { id: facility.building_id, name }
+    : null;
 }

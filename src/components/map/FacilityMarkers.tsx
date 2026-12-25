@@ -14,8 +14,9 @@ import {
   type FacilityStyle,
 } from "@/lib/facilityStyleCatalog";
 import { useFacilityTypes } from "@/lib/facilityTypesStore";
+import FacilityStar from "./FacilityStar";
 import MapMarker from "./MapMarker";
-import { facilityPlace, facilityPlaceLabel } from "./facilityDisplay";
+import { facilityBuilding, localizedPlace } from "./facilityDisplay";
 import { facilityMarkerName } from "./markerName";
 import { POPUP_OPTIONS } from "./PopupInsets";
 import { popupTitleId } from "./PopupRequests";
@@ -72,51 +73,76 @@ const FacilityPopup = memo(function FacilityPopup({
   facility: MapFacility;
   lang: "ko" | "en" | "zh";
 }) {
+  const place = localizedPlace(f, lang);
   return (
     <Popup {...POPUP_OPTIONS}>
-      <div
-        id={popupTitleId(`facility-${f.id}`)}
-        style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}
-      >
-        {localized(
-          f.name ?? f.facility_types?.label,
-          f.name_en ?? f.facility_types?.label_en,
-          f.name_zh ?? f.facility_types?.label_zh,
-          lang,
-        )}
+      <div className="ku-popup-facility">
+        <div>
+          <div
+            id={popupTitleId(`facility-${f.id}`)}
+            style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}
+          >
+            {localized(
+              f.name ?? f.facility_types?.label,
+              f.name_en ?? f.facility_types?.label_en,
+              f.name_zh ?? f.facility_types?.label_zh,
+              lang,
+            )}
+          </div>
+          {localized(
+            f.description,
+            f.description_en,
+            f.description_zh,
+            lang,
+          ) && (
+            <div
+              style={{
+                fontSize: scaledFontSize(12),
+                color: "var(--ku-text-2)",
+                marginTop: 2,
+              }}
+            >
+              {localized(
+                f.description,
+                f.description_en,
+                f.description_zh,
+                lang,
+              )}
+            </div>
+          )}
+          {localized(f.floor_info, f.floor_info_en, f.floor_info_zh, lang) && (
+            <div
+              style={{
+                fontSize: scaledFontSize(12),
+                color: "var(--ku-text-3)",
+              }}
+            >
+              {localized(f.floor_info, f.floor_info_en, f.floor_info_zh, lang)}
+            </div>
+          )}
+          {f.buildings?.name && (
+            <div
+              style={{
+                fontSize: scaledFontSize(11),
+                color: "var(--ku-text-3)",
+                marginTop: 4,
+              }}
+            >
+              {localized(
+                f.buildings.name,
+                f.buildings.name_en,
+                undefined,
+                lang,
+              )}
+            </div>
+          )}
+        </div>
+        <FacilityStar
+          id={f.id}
+          building={facilityBuilding(f)}
+          name={[place.title, place.tooltip].filter(Boolean).join(" · ")}
+        />
       </div>
-      {localized(f.description, f.description_en, f.description_zh, lang) && (
-        <div
-          style={{
-            fontSize: scaledFontSize(12),
-            color: "var(--ku-text-2)",
-            marginTop: 2,
-          }}
-        >
-          {localized(f.description, f.description_en, f.description_zh, lang)}
-        </div>
-      )}
-      {localized(f.floor_info, f.floor_info_en, f.floor_info_zh, lang) && (
-        <div
-          style={{
-            fontSize: scaledFontSize(12),
-            color: "var(--ku-text-3)",
-          }}
-        >
-          {localized(f.floor_info, f.floor_info_en, f.floor_info_zh, lang)}
-        </div>
-      )}
-      {f.buildings?.name && (
-        <div
-          style={{
-            fontSize: scaledFontSize(11),
-            color: "var(--ku-text-3)",
-            marginTop: 4,
-          }}
-        >
-          {localized(f.buildings.name, f.buildings.name_en, undefined, lang)}
-        </div>
-      )}
     </Popup>
   );
 });
@@ -202,15 +228,7 @@ function FacilityMarkers({
           f.floor_info_zh,
           lang,
         );
-        const type = f.facility_types ?? {};
-        const place = facilityPlace({
-          building,
-          floor,
-          name,
-          placeLabel: facilityPlaceLabel(type, lang),
-          dbTypeLabel:
-            localized(type.label, type.label_en, type.label_zh, lang) ?? "",
-        });
+        const place = localizedPlace(f, lang);
         const key = `facility-${f.id}`;
         return (
           <MapMarker

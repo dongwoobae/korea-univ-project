@@ -86,6 +86,8 @@ export default function SidePanelHeader({
           className="ku-side-action ku-side-action--favorite ku-side-action--icon"
           type="button"
           onClick={onToggleFavorite}
+          // 이 건물의 시설을 알아야 뺄 때 함께 뺀다
+          disabled={loading}
           aria-label={isFavorite ? t("removeFavorite") : t("addFavorite")}
           aria-pressed={isFavorite}
         >

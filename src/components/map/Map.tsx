@@ -45,10 +45,16 @@ import FilterSheet from "./FilterSheet";
 import FirstVisitGuide from "./FirstVisitGuide";
 import { guideBuilding } from "./guide";
 import FacilityResults, { type FacilityResultGroup } from "./FacilityResults";
-import { facilityPlace, facilityPlaceLabel } from "./facilityDisplay";
+import {
+  facilityBuilding,
+  facilityPlaceLabel,
+  localizedPlace,
+  localizedValue,
+} from "./facilityDisplay";
 import FeedbackButton from "./FeedbackButton";
 import FontScaleControl from "./FontScaleControl";
-import FavoritesList, { type FacilityFavorite } from "./FavoritesList";
+import { favoriteRows, type FavoriteFacility } from "./favoriteRows";
+import FavoritesList from "./FavoritesList";
 import LanguageSwitcher, { LANG_BUTTONS } from "./LanguageSwitcher";
 import ThemeToggleButton from "./ThemeToggleButton";
 import SlopeLayer from "./SlopeLayer";
@@ -93,11 +99,7 @@ import MapViewportObserver, {
 import { CARTO_ATTRIBUTION, getCartoTileUrl } from "@/lib/mapTiles";
 import { useColorMode } from "@/lib/useColorMode";
 import { useFontScale } from "@/lib/useFontScale";
-import {
-  hasSavedFavorites,
-  readFacilityFavorites,
-  writeFacilityFavorites,
-} from "@/lib/facilityFavorites";
+import { useFavorites } from "@/lib/favorites";
 import "./map-ui.css";
 import { KU_BOUNDS } from "@/lib/mapBounds";
 import { isCompactLandscape, isCompactViewport } from "@/lib/viewport";
@@ -198,14 +200,6 @@ function detailPanel() {
   return document.querySelector<HTMLElement>(".ku-side-panel");
 }
 
-function loadFavoritesFromStorage() {
-  try {
-    return JSON.parse(localStorage.getItem("ku_favorites") ?? "[]");
-  } catch {
-    return [];
-  }
-}
-
 type TileMode = keyof typeof TILES;
 
 function buildingColor(
@@ -253,15 +247,6 @@ function hoverStyle(
   };
 }
 
-function localizedValue(
-  ko: string | null | undefined,
-  en: string | null | undefined,
-  zh: string | null | undefined,
-  lang: "ko" | "en" | "zh",
-) {
-  return lang === "en" ? (en ?? ko) : lang === "zh" ? (zh ?? ko) : ko;
-}
-
 function facilityBrowseItem(
   facility: MapFacility,
   lang: "ko" | "en" | "zh",
@@ -305,33 +290,6 @@ function facilityBrowseItem(
     lat: facility.lat!,
     lng: facility.lng!,
   };
-}
-
-function localizedPlace(facility: MapFacility, lang: "ko" | "en" | "zh") {
-  const type = facility.facility_types ?? {};
-  return facilityPlace({
-    building: localizedValue(
-      facility.buildings?.name,
-      facility.buildings?.name_en,
-      undefined,
-      lang,
-    ),
-    floor: localizedValue(
-      facility.floor_info,
-      facility.floor_info_en,
-      facility.floor_info_zh,
-      lang,
-    ),
-    name: localizedValue(
-      facility.name,
-      facility.name_en,
-      facility.name_zh,
-      lang,
-    ),
-    placeLabel: facilityPlaceLabel(type, lang),
-    dbTypeLabel:
-      localizedValue(type.label, type.label_en, type.label_zh, lang) ?? "",
-  });
 }
 
 function landmarkBrowseItem(
@@ -397,9 +355,7 @@ export default function Map() {
   } | null>(null);
   // 닫는 0.28초 사이 다시 고르면 상세를 새로 띄우려고 key에 붙인다(docs/specs/2026-10-27-map-menu-design.md 5.5)
   const [sidePanelInstance, setSidePanelInstance] = useState(0);
-  const [favoritesList, setFavoritesList] = useState<Favorite[]>(
-    loadFavoritesFromStorage,
-  );
+  const favorites = useFavorites();
   const [toast, setToast] = useState<{ message: string; type: string } | null>(
     null,
   );
@@ -415,9 +371,6 @@ export default function Map() {
   const [viewport, setViewport] = useState<MapViewport | null>(null);
   const [popupKey, setPopupKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const [facilityFavoriteIds, setFacilityFavoriteIds] = useState(
-    readFacilityFavorites,
-  );
   const [searchQuery, setSearchQuery] = useState("");
   const menu = useMapMenu(isMobile);
   const { dismiss: dismissMenu, handleBreakpoint } = menu;
@@ -503,6 +456,7 @@ export default function Map() {
               id: facility.id,
               key: `facility-${facility.id}`,
               ...localizedPlace(facility, lang),
+              building: facilityBuilding(facility),
               lat: facility.lat!,
               lng: facility.lng!,
             }))
@@ -514,21 +468,30 @@ export default function Map() {
       });
   }, [activeTypes, facilities, facilityTypes, lang, userLocation]);
 
-  const facilityFavorites: FacilityFavorite[] = facilityFavoriteIds.flatMap(
-    (id) => {
-      const facility = facilities.find((item) => item.id === id);
-      if (!facility) return [];
-      const { title, tooltip } = localizedPlace(facility, lang);
-      return [
-        {
-          id,
-          code: facility.facility_types?.code ?? "",
-          name: [title, tooltip].filter(Boolean).join(" · "),
-          lat: facility.lat!,
-          lng: facility.lng!,
+  // 건물 이름은 저장한 한국어 대신 지금 언어로 보인다
+  const favoriteList = useMemo(
+    () =>
+      favoriteRows({
+        state: favorites,
+        facilities,
+        lang,
+        buildingName({ id, name }) {
+          const properties = (
+            geoData?.features as BuildingFeature[] | undefined
+          )?.find((feature) => feature.properties.id === id)?.properties;
+          return (
+            localizedValue(
+              properties?.name,
+              properties?.name_en,
+              properties?.name_zh,
+              lang,
+            ) ??
+            stationName(id, lang) ??
+            name
+          );
         },
-      ];
-    },
+      }),
+    [facilities, favorites, geoData, lang],
   );
 
   const mapRef = useRef<L.Map | null>(null);
@@ -546,9 +509,6 @@ export default function Map() {
   const activeBuildingIdRef = useRef<number | null>(null);
   const layerMapRef = useRef<Record<number, L.Polygon>>({});
   const featureMapRef = useRef<Record<number, BuildingFeature>>({});
-  const favoriteIdsRef = useRef(
-    new Set(loadFavoritesFromStorage().map((f: Favorite) => f.id)),
-  );
   // isMobile을 ref로도 관리 — onEachFeature 클로저에서 항상 최신값 참조
   const isMobileRef = useRef(isMobile);
   const closePanelTimerRef = useRef<number | null>(null);
@@ -679,26 +639,6 @@ export default function Map() {
     window.addEventListener("showToast", handler);
     return () => window.removeEventListener("showToast", handler);
   }, []);
-
-  useEffect(() => {
-    const handler = () => {
-      const updated = loadFavoritesFromStorage();
-      setFavoritesList(updated);
-      favoriteIdsRef.current = new Set(updated.map((f: Favorite) => f.id));
-      Object.entries(layerMapRef.current).forEach(([id, layer]) => {
-        const numId = Number(id);
-        const isActive = activeBuildingIdRef.current === numId;
-        const feature = featureMapRef.current[numId];
-        layer.setStyle(
-          isActive
-            ? hoverStyle(feature, tileMode, darkMode)
-            : baseStyle(feature, tileMode, darkMode),
-        );
-      });
-    };
-    window.addEventListener("favoritesUpdated", handler);
-    return () => window.removeEventListener("favoritesUpdated", handler);
-  }, [tileMode, darkMode]);
 
   useEffect(() => {
     Object.entries(layerMapRef.current).forEach(([id, layer]) => {
@@ -990,7 +930,6 @@ export default function Map() {
   }
 
   function toggleMenuPanel(panel: MenuPanel) {
-    if (panel === "favorites") setFavoritesList(loadFavoritesFromStorage());
     menu.toggle(panel);
   }
 
@@ -1040,27 +979,17 @@ export default function Map() {
     });
   }
 
-  function handleFavoriteSelect(id: number, name: string) {
+  function handleFavoriteSelect({ id, name }: Favorite) {
     pickBuildingFromMenu(() => handleSelectById(id, name));
   }
 
-  function handleFacilityFavoriteSelect(favorite: FacilityFavorite) {
+  function handleFacilityFavoriteSelect(favorite: FavoriteFacility) {
     setActiveTypes((previous) => ({ ...previous, [favorite.code]: true }));
     moveAndOpenPopup({
       key: `facility-${favorite.id}`,
       lat: favorite.lat,
       lng: favorite.lng,
     });
-  }
-
-  function toggleFacilityFavorite(id: string) {
-    if (!hasSavedFavorites())
-      setToast({ message: t("favoriteSavedMsg"), type: "info" });
-    const next = facilityFavoriteIds.includes(id)
-      ? facilityFavoriteIds.filter((favorite) => favorite !== id)
-      : [...facilityFavoriteIds, id];
-    writeFacilityFavorites(next);
-    setFacilityFavoriteIds(next);
   }
 
   /** 켠 시설과 명소가 모두 들어오게 맞춘다 */
@@ -1128,7 +1057,7 @@ export default function Map() {
   const quickBarHidden =
     layout === "bar" && (Boolean(selectedBuilding) || openPanel === "search");
   const menuCounts = {
-    favorites: favoritesList.length + facilityFavorites.length,
+    favorites: favoriteList.length,
     browse: browseItems.length,
   };
   const emptySources: ("facilities" | "facilityTypes" | "landmarks")[] = [
@@ -1182,7 +1111,7 @@ export default function Map() {
   const searchProps = {
     geoData,
     landmarks,
-    favorites: favoritesList,
+    favorites: favorites.buildings,
     query: searchQuery,
     onQueryChange: setSearchQuery,
     onSelectBuilding: handleSearchBuilding,
@@ -1363,9 +1292,7 @@ export default function Map() {
                 groups={resultGroups}
                 selectedKey={hoveredKey ?? openKey}
                 scrollToKey={openKey}
-                favoriteIds={facilityFavoriteIds}
                 onSelect={moveAndOpenPopup}
-                onToggleFavorite={toggleFacilityFavorite}
               />
             )}
           </div>
@@ -1476,9 +1403,8 @@ export default function Map() {
           )}
           {openPanel === "favorites" && (
             <FavoritesList
-              favorites={favoritesList}
-              facilities={facilityFavorites}
-              onSelect={handleFavoriteSelect}
+              rows={favoriteList}
+              onSelectBuilding={handleFavoriteSelect}
               onSelectFacility={handleFacilityFavoriteSelect}
             />
           )}

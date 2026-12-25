@@ -1,16 +1,18 @@
 "use client";
 
 import { scaledFontSize } from "@/lib/fontScale";
+import FacilityStar from "@/components/map/FacilityStar";
 import { FacilityTypeIcon } from "@/components/map/iconography";
 import FacilityPhotoStrip from "@/components/sidepanel/FacilityPhotoStrip";
 import type { LangCode } from "@/lib/translations";
-import type { FacilityWithType } from "@/types/domain";
+import type { FacilityWithType, Favorite } from "@/types/domain";
 
 interface FacilityListProps {
   loading: boolean;
   error?: boolean;
   onRetry?: () => void;
   facilities: FacilityWithType[];
+  building: Favorite;
   lang: LangCode;
   getFacilityLabel: (
     facilityTypes: FacilityWithType["facility_types"],
@@ -24,6 +26,7 @@ export default function FacilityList({
   error,
   onRetry,
   facilities,
+  building,
   lang,
   getFacilityLabel,
   lastUpdated,
@@ -115,6 +118,16 @@ export default function FacilityList({
                         ? t("installed")
                         : t("notInstalled")}
                     </span>
+                    {/* 지도에 나오는 시설만 담는다. 담아도 볼 곳이 없다 */}
+                    {facility.is_installed &&
+                      facility.lat !== null &&
+                      facility.lng !== null && (
+                        <FacilityStar
+                          id={facility.id}
+                          building={building}
+                          name={name}
+                        />
+                      )}
                   </div>
                   <FacilityPhotoStrip
                     photos={facility.facility_photos ?? []}

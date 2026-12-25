@@ -27,14 +27,15 @@ async function setSlope(page: Page, on: boolean) {
 }
 
 async function seedFavorite(page: Page) {
-  await page.addInitScript(() =>
+  await page.addInitScript(() => {
     localStorage.setItem(
       "ku_favorites",
       JSON.stringify([
         { id: 1, name: "중앙도서관", name_en: "Central Library" },
       ]),
-    ),
-  );
+    );
+    localStorage.setItem("ku_facility_favorites", '["f-building"]');
+  });
 }
 
 /** 글자를 직접 가진 보이는 요소의 글자색과, 화면에서 그 밑에 처음 깔린 불투명 바탕의 WCAG 대비(설계 5.2) */

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mapPlace } from "./support/mapPlace";
 import { installMockBackend } from "./support/mockBackend";
 
 // 설계: docs/specs/2026-12-24-ux-remaining-design.md 4장
@@ -109,16 +110,6 @@ const GOOD = {
   shaded: true,
   overlaps: false,
 };
-
-/** 지도가 같은 자리와 확대인지 건물 도형으로 본다 */
-const mapPlace = (page: Page) =>
-  page
-    .locator(".leaflet-overlay-pane path.leaflet-interactive")
-    .first()
-    .evaluate((path) => {
-      const { left, top, width } = path.getBoundingClientRect();
-      return [left, top, width].map(Math.round);
-    });
 
 test.describe("첫 방문 가이드", () => {
   for (const [name, size, facilities] of [
