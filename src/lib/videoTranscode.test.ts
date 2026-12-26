@@ -53,7 +53,9 @@ describe("posterArgs", () => {
 
 describe("posterSeekTime", () => {
   it.each([
-    [10, 1],
+    [16, 5],
+    [10, 5],
+    [6, 3],
     [1, 0.5],
     [0, 0],
     [Number.NaN, 0],
