@@ -2,6 +2,7 @@ import { POSTER_MAX_EDGE, posterSeekTime } from "@/lib/videoTranscode";
 
 const POSTER_QUALITY = 0.8;
 const POSTER_TIMEOUT_MS = 15_000;
+const BLANK_RETRY_MS = 50;
 
 type PosterOptions = {
   createVideo?: () => HTMLVideoElement;
@@ -20,6 +21,16 @@ export function posterSize(
   };
 }
 
+// 투명한 canvas를 JPEG로 바꾸면 새까만 그림이 된다. 어두운 장면은 불투명해서 걸리지 않는다.
+function isBlank(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+): boolean {
+  const center = context.getImageData(width >> 1, height >> 1, 1, 1);
+  return center.data[3] === 0;
+}
+
 export function captureVideoPoster(
   file: Blob,
   {
@@ -33,11 +44,13 @@ export function captureVideoPoster(
 
   return new Promise<Blob | null>((resolve) => {
     let settled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
 
     const finish = (poster: Blob | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(retry);
       video.removeEventListener("loadedmetadata", onMetadata);
       video.removeEventListener("seeked", onSeeked);
       video.removeEventListener("error", onError);
@@ -60,8 +73,16 @@ export function captureVideoPoster(
       canvas.height = size.height;
       const context = canvas.getContext("2d");
       if (!context) return finish(null);
-      context.drawImage(video, 0, 0, size.width, size.height);
-      canvas.toBlob(finish, "image/jpeg", POSTER_QUALITY);
+      // Chrome·Edge는 seeked 직후에도 그릴 프레임이 없을 때가 있다.
+      const draw = () => {
+        context.drawImage(video, 0, 0, size.width, size.height);
+        if (isBlank(context, size.width, size.height)) {
+          retry = setTimeout(draw, BLANK_RETRY_MS);
+          return;
+        }
+        canvas.toBlob(finish, "image/jpeg", POSTER_QUALITY);
+      };
+      draw();
     };
     const onError = () => finish(null);
     const timer = setTimeout(() => finish(null), timeoutMs);

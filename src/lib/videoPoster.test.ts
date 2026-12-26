@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { captureVideoPoster, posterSize } from "./videoPoster";
 
 function createFakeVideo() {
@@ -25,15 +25,19 @@ function createFakeVideo() {
   };
 }
 
-function createFakeCanvas() {
+/** 앞의 `blankDraws`번은 그려도 투명하게 남는 canvas */
+function createFakeCanvas(blankDraws = 0) {
   const drawImage = vi.fn();
+  const getImageData = () => ({
+    data: [0, 0, 0, drawImage.mock.calls.length > blankDraws ? 255 : 0],
+  });
   const toBlob = vi.fn((callback: (blob: Blob | null) => void) =>
     callback(new Blob(["jpg"], { type: "image/jpeg" })),
   );
   return {
     width: 0,
     height: 0,
-    getContext: () => ({ drawImage }),
+    getContext: () => ({ drawImage, getImageData }),
     toBlob,
     drawImage,
   };
@@ -63,6 +67,10 @@ describe("posterSize", () => {
 });
 
 describe("captureVideoPoster", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("1초 지점으로 이동해 640px JPEG(0.8)를 만든다", async () => {
     const video = createFakeVideo();
     const { canvas, result } = capture(video);
@@ -99,5 +107,34 @@ describe("captureVideoPoster", () => {
     video.emit("seeked");
 
     await expect(result).resolves.toBeNull();
+  });
+
+  it("이동이 끝났는데 화면이 아직 비어 있으면 그려질 때까지 다시 그린다", async () => {
+    vi.useFakeTimers();
+    const video = createFakeVideo();
+    const { canvas, result } = capture(video, createFakeCanvas(2));
+
+    video.emit("loadedmetadata");
+    video.emit("seeked");
+    expect(canvas.toBlob).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect((await result)?.type).toBe("image/jpeg");
+    expect(canvas.drawImage).toHaveBeenCalledTimes(3);
+    expect(canvas.toBlob).toHaveBeenCalledTimes(1);
+  });
+
+  it("끝내 비어 있으면 검은 표지를 만들지 않고 null", async () => {
+    vi.useFakeTimers();
+    const video = createFakeVideo();
+    const { canvas, result } = capture(video, createFakeCanvas(Infinity));
+
+    video.emit("loadedmetadata");
+    video.emit("seeked");
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    await expect(result).resolves.toBeNull();
+    expect(canvas.toBlob).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
