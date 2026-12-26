@@ -71,12 +71,12 @@ describe("captureVideoPoster", () => {
     vi.useRealTimers();
   });
 
-  it("1초 지점으로 이동해 640px JPEG(0.8)를 만든다", async () => {
+  it("5초 지점으로 이동해 640px JPEG(0.8)를 만든다", async () => {
     const video = createFakeVideo();
     const { canvas, result } = capture(video);
 
     video.emit("loadedmetadata");
-    expect(video.currentTime).toBe(1);
+    expect(video.currentTime).toBe(5);
     video.emit("seeked");
 
     const blob = await result;

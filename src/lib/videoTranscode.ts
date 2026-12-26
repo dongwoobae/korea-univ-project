@@ -5,6 +5,8 @@ export const VIDEO_MAX_EDGE = 1280;
 
 export const POSTER_MAX_EDGE = 640;
 
+const POSTER_SECONDS = 5;
+
 // 긴 변만 maxEdge로 묶고 작은 영상은 키우지 않는다. -2는 비율을 지키며 짝수로 맞춘다.
 function scaleFilter(maxEdge: number): string {
   return (
@@ -63,6 +65,6 @@ export function posterArgs(
 
 export function posterSeekTime(duration: number): number {
   return Number.isFinite(duration) && duration > 0
-    ? Math.min(1, duration / 2)
+    ? Math.min(POSTER_SECONDS, duration / 2)
     : 0;
 }
