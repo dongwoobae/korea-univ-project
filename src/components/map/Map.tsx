@@ -79,7 +79,6 @@ import PopupRequests, {
   requestPopup,
   type PopupTarget,
 } from "./PopupRequests";
-import { browseDetail } from "./browseDetail";
 import FacilityQuickBar from "./FacilityQuickBar";
 import { browseEmptyReason } from "./firstScreen";
 import {
@@ -282,42 +281,14 @@ function facilityBrowseItem(
   facility: MapFacility,
   lang: "ko" | "en" | "zh",
 ): MapBrowseItem {
-  const name =
-    localizedValue(
-      facility.name ?? facility.facility_types?.label,
-      facility.name_en ?? facility.facility_types?.label_en,
-      facility.name_zh ?? facility.facility_types?.label_zh,
-      lang,
-    ) ?? "";
-  const type =
-    localizedValue(
-      facility.facility_types?.label,
-      facility.facility_types?.label_en,
-      facility.facility_types?.label_zh,
-      lang,
-    ) ?? "";
+  const { title, type, place } = localizedPlace(facility, lang);
   return {
     key: `facility-${facility.id}`,
     kind: "facility",
     code: facility.facility_types?.code ?? null,
     icon: null,
-    name,
-    detail: browseDetail({
-      name,
-      type,
-      building: localizedValue(
-        facility.buildings?.name,
-        facility.buildings?.name_en,
-        undefined,
-        lang,
-      ),
-      floor: localizedValue(
-        facility.floor_info,
-        facility.floor_info_en,
-        facility.floor_info_zh,
-        lang,
-      ),
-    }),
+    name: title,
+    detail: [type, place].filter(Boolean).join(" · "),
     lat: facility.lat!,
     lng: facility.lng!,
   };

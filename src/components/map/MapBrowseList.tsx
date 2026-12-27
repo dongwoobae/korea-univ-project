@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { X } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
-import { FacilityTypeIcon, LandmarkEmoji } from "./iconography";
+import { FacilityTypeBadge, LandmarkEmoji } from "./iconography";
 import { MENU_PANEL_ID } from "./mapMenu";
 
 export interface MapBrowseItem {
@@ -97,13 +97,17 @@ export function MapBrowsePanel({
           {items.map((item) => (
             <li key={item.key}>
               <button type="button" onClick={() => onSelect(item)}>
-                <span className="ku-map-browse-icon">
-                  {item.kind === "landmark" ? (
+                {item.kind === "landmark" ? (
+                  <span className="ku-map-browse-icon">
                     <LandmarkEmoji icon={item.icon} size={16} />
-                  ) : (
-                    <FacilityTypeIcon code={item.code} size={16} />
-                  )}
-                </span>
+                  </span>
+                ) : (
+                  <FacilityTypeBadge
+                    className="ku-map-browse-icon ku-map-browse-icon--facility"
+                    code={item.code}
+                    size={16}
+                  />
+                )}
                 <span className="ku-map-browse-copy">
                   <strong>{item.name}</strong>
                   <span>{item.detail}</span>

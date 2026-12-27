@@ -789,7 +789,6 @@
   flex: none;
   border-radius: 50%;
   color: #fff;
-  background: var(--ku-accent);
 }
 .ku-results-copy {
   display: grid;
@@ -1585,9 +1584,9 @@
   transform: rotate(45deg) scale(1.2);
 }
 .ku-marker-cluster {
-  display: grid;
-  grid-template-columns: auto auto;
-  place-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 42px;
   height: 42px;
   gap: 2px;
@@ -1602,6 +1601,10 @@
 }
 .ku-marker-cluster strong {
   font-size: 13px;
+}
+/* 여러 종류가 섞인 묶음은 숫자뿐이다 */
+.ku-marker-cluster strong:only-child {
+  font-size: 15px;
 }
 
 .ku-map-browse-panel {
@@ -1676,6 +1679,11 @@
   border-radius: var(--ku-radius);
   background: var(--ku-bg);
 }
+/* 바탕색은 FacilityTypeBadge가 준다 */
+.ku-map-browse-icon--facility {
+  border-color: transparent;
+  color: #fff;
+}
 .ku-map-browse-copy {
   display: grid;
   flex: 1;
@@ -1691,9 +1699,8 @@
   font-size: calc(13px * var(--ku-fs, 1));
 }
 .ku-map-browse-copy span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
   color: var(--ku-text-3);
   font-size: calc(11.5px * var(--ku-fs, 1));
 }

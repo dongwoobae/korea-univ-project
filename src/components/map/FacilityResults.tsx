@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/LanguageContext";
 import type { Favorite } from "@/types/domain";
 import FacilityStar from "./FacilityStar";
-import { FacilityTypeIcon } from "./iconography";
+import { FacilityTypeBadge } from "./iconography";
 
 export interface FacilityResult {
   id: string;
   key: string;
   title: string;
-  detail: string;
+  type: string;
+  place: string;
   building: Favorite | null;
   lat: number;
   lng: number;
@@ -89,18 +90,24 @@ export default function FacilityResults({
                         type="button"
                         onClick={() => onSelect(item)}
                       >
-                        <span className="ku-results-icon">
-                          <FacilityTypeIcon code={code} size={14} />
-                        </span>
+                        <FacilityTypeBadge
+                          className="ku-results-icon"
+                          code={code}
+                          size={14}
+                        />
                         <span className="ku-results-copy">
                           <strong>{item.title}</strong>
-                          {item.detail && <span>{item.detail}</span>}
+                          {/* 버튼만 옮겨 다니는 낭독기는 머리글의 종류를 읽지 않는다 */}
+                          <span className="ku-visually-hidden">
+                            {item.type}
+                          </span>
+                          {item.place && <span>{item.place}</span>}
                         </span>
                       </button>
                       <FacilityStar
                         id={item.id}
                         building={item.building}
-                        name={[item.title, item.detail]
+                        name={[item.title, item.type, item.place]
                           .filter(Boolean)
                           .join(" · ")}
                         size={14}

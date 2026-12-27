@@ -4,7 +4,6 @@ import {
   FACILITY_ICON_CHOICES,
   FACILITY_ICON_SVG,
   FALLBACK_FACILITY_STYLE,
-  MIXED_FACILITY_STYLE,
   facilityDarkColor,
   facilityGroupStyle,
   facilityIconSvg,
@@ -120,9 +119,10 @@ describe("facilityGroupStyle", () => {
   });
 
   it("종류가 섞이면 섞인 묶음의 아이콘·색이다", () => {
-    expect(facilityGroupStyle(types, ["ramp", "ramp", "odd_icon"])).toEqual(
-      MIXED_FACILITY_STYLE,
-    );
+    expect(facilityGroupStyle(types, ["ramp", "ramp", "odd_icon"])).toEqual({
+      icon: null,
+      color: "var(--ku-cluster-mixed)",
+    });
   });
 
   it("모르는 종류끼리 묶이면 대체값이다", () => {

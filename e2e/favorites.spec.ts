@@ -67,9 +67,9 @@ async function openElevator(page: Page) {
   await quick(page, "엘리베이터").click();
   await menuButton(page, /^목록/).click();
   await page
-    .locator(".ku-map-browse-list button", { hasText: "중앙 엘리베이터" })
+    .locator(".ku-map-browse-list button", { hasText: "1층 · 중앙" })
     .click();
-  await expect(popup(page)).toContainText("중앙 엘리베이터");
+  await expect(popup(page)).toContainText("1층 · 중앙");
   await expect(popup(page)).toBeFocused();
 }
 
@@ -189,7 +189,7 @@ test.describe("목록", () => {
     ).toHaveCount(1);
 
     await list(page).getByRole("button", { name: "1층 엘리베이터" }).click();
-    await expect(popup(page)).toContainText("중앙 엘리베이터");
+    await expect(popup(page)).toContainText("1층 · 중앙");
     await menuButton(page, /^즐겨찾기/).click();
     await list(page).getByRole("button", { name: "중앙도서관" }).click();
     await expect(

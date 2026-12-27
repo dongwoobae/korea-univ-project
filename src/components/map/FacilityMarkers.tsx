@@ -15,6 +15,7 @@ import {
   facilityGroupStyle,
   facilityIconSvg,
   facilityStyleOf,
+  type FacilityGroupStyle,
   type FacilityStyle,
 } from "@/lib/facilityStyleCatalog";
 import { useFacilityTypes } from "@/lib/facilityTypesStore";
@@ -52,11 +53,11 @@ const facilityMarkerIcon = (style: FacilityStyle, id: string, size: number) =>
     }),
   );
 
-const facilityClusterIcon = (style: FacilityStyle, count: number) =>
+const facilityClusterIcon = (style: FacilityGroupStyle, count: number) =>
   cachedIcon(`cluster|${style.icon}|${style.color}|${count}`, () =>
     L.divIcon({
       className: "",
-      html: `<div class="ku-marker-shape ku-marker-cluster" data-testid="facility-marker-cluster" style="background:${style.color}"><span aria-hidden="true" style="display:flex">${facilityIconSvg(style.icon, 16)}</span><strong>${count}</strong></div>`,
+      html: `<div class="ku-marker-shape ku-marker-cluster" data-testid="facility-marker-cluster" style="background:${style.color}">${style.icon ? `<span aria-hidden="true" style="display:flex">${facilityIconSvg(style.icon, 16)}</span>` : ""}<strong>${count}</strong></div>`,
       iconSize: [42, 42],
       iconAnchor: [21, 21],
     }),
@@ -80,74 +81,54 @@ const FacilityPopup = memo(function FacilityPopup({
   facility: MapFacility;
   lang: "ko" | "en" | "zh";
 }) {
-  const place = localizedPlace(f, lang);
+  const { title, type, place } = localizedPlace(f, lang);
+  const description = localized(
+    f.description,
+    f.description_en,
+    f.description_zh,
+    lang,
+  );
   return (
     <Popup {...POPUP_OPTIONS}>
       <div className="ku-popup-facility">
         <div>
-          <div
-            id={popupTitleId(`facility-${f.id}`)}
-            style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}
-          >
-            {localized(
-              f.name ?? f.facility_types?.label,
-              f.name_en ?? f.facility_types?.label_en,
-              f.name_zh ?? f.facility_types?.label_zh,
-              lang,
+          {/* 정보창의 접근 이름이다. 건물명만으로는 무엇인지 몰라 세 줄을 함께 가리킨다 */}
+          <div id={popupTitleId(`facility-${f.id}`)}>
+            <div style={{ fontSize: scaledFontSize(13), fontWeight: 600 }}>
+              {title}
+            </div>
+            {[type, place].map(
+              (line, index) =>
+                line && (
+                  <div
+                    key={index}
+                    style={{
+                      fontSize: scaledFontSize(12),
+                      color: "var(--ku-text-2)",
+                      marginTop: 2,
+                    }}
+                  >
+                    {line}
+                  </div>
+                ),
             )}
           </div>
-          {localized(
-            f.description,
-            f.description_en,
-            f.description_zh,
-            lang,
-          ) && (
+          {description && (
             <div
               style={{
                 fontSize: scaledFontSize(12),
-                color: "var(--ku-text-2)",
-                marginTop: 2,
-              }}
-            >
-              {localized(
-                f.description,
-                f.description_en,
-                f.description_zh,
-                lang,
-              )}
-            </div>
-          )}
-          {localized(f.floor_info, f.floor_info_en, f.floor_info_zh, lang) && (
-            <div
-              style={{
-                fontSize: scaledFontSize(12),
-                color: "var(--ku-text-3)",
-              }}
-            >
-              {localized(f.floor_info, f.floor_info_en, f.floor_info_zh, lang)}
-            </div>
-          )}
-          {f.buildings?.name && (
-            <div
-              style={{
-                fontSize: scaledFontSize(11),
                 color: "var(--ku-text-3)",
                 marginTop: 4,
               }}
             >
-              {localized(
-                f.buildings.name,
-                f.buildings.name_en,
-                undefined,
-                lang,
-              )}
+              {description}
             </div>
           )}
         </div>
         <FacilityStar
           id={f.id}
           building={facilityBuilding(f)}
-          name={[place.title, place.tooltip].filter(Boolean).join(" · ")}
+          name={[title, type, place].filter(Boolean).join(" · ")}
         />
       </div>
     </Popup>
