@@ -1248,7 +1248,7 @@ export default function Map() {
       data-favorites-only={favoritesOnly}
     >
       {/* 로딩 오버레이 */}
-      {loadingMap && (
+      {(loadingMap || guide.preparing) && (
         <div className="ku-map-loading">
           <div className="ku-map-spinner" />
           <div>{t("loadingMap")}</div>
@@ -1758,6 +1758,7 @@ export default function Map() {
           index={guide.index}
           total={guide.total}
           layout={layout}
+          onShown={guide.reveal}
           onNext={guide.next}
           onClose={guide.end}
         />

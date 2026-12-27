@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { DEFAULT_SLOPE_BANDS } from "@/lib/slopeBands";
 import { useModalFocus } from "@/lib/useModalFocus";
@@ -63,6 +69,7 @@ export default function FirstVisitGuide({
   index,
   total,
   layout,
+  onShown,
   onNext,
   onClose,
 }: {
@@ -70,6 +77,8 @@ export default function FirstVisitGuide({
   index: number;
   total: number;
   layout: MenuLayout;
+  /** 카드가 나올 때마다 부른다 */
+  onShown: () => void;
   onNext: () => void;
   onClose: () => void;
 }) {
@@ -83,6 +92,7 @@ export default function FirstVisitGuide({
   const [measured, setMeasured] = useState<Measured | null>(null);
   const [shownStep, setShownStep] = useState<GuideStep | null>(null);
   const shown = shownStep === step;
+  const notifyShown = useEffectEvent(onShown);
 
   // 끝까지 보지 않고 떠나도 다음에 다시 뜨지 않게 보인 때 남긴다
   useEffect(writeGuideSeen, []);
@@ -123,10 +133,17 @@ export default function FirstVisitGuide({
       // 웹은 상세가 다 닫힌 뒤에야 버튼 열이 제자리로 미끄러진다
       const closing =
         step !== "request" && document.querySelector(".ku-side-panel") !== null;
-      if (!anchor || first?.matches(":disabled") || closing) stillSince = now;
+      // 글꼴은 글자가 놓인 뒤에야 받기 시작한다. 먼저 보이면 글꼴이 바뀔 때 카드가 다시 뜬 것처럼 보인다
+      const waiting =
+        !anchor ||
+        first?.matches(":disabled") ||
+        closing ||
+        document.fonts.status === "loading";
+      if (waiting) stillSince = now;
       if (now - stillSince >= STILL_MS || now - startedAt > SETTLE_LIMIT_MS) {
         settled = true;
         setShownStep(step);
+        notifyShown();
       }
     };
     frame = requestAnimationFrame(measure);
