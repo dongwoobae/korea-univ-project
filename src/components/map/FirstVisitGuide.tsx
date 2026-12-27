@@ -162,7 +162,7 @@ export default function FirstVisitGuide({
 
   return (
     <div ref={rootRef} className="ku-guide">
-      {/* 처음에는 카드와 함께 띄운다. 막이 먼저 뜨면 화면이 두 번 바뀌어 깜빡여 보인다 */}
+      {/* 처음에는 카드와 같은 장면에 띄운다. 따로 뜨면 화면이 두 번 바뀌어 깜빡여 보인다 */}
       {measured && shownStep && (
         <svg className="ku-guide-shade" aria-hidden="true">
           <path
@@ -179,6 +179,7 @@ export default function FirstVisitGuide({
         aria-labelledby="ku-guide-title"
         aria-describedby="ku-guide-body"
         data-shown={shown}
+        data-first={index === 0}
         data-side={place ? (place.side ?? undefined) : undefined}
         data-centered={!place}
         style={

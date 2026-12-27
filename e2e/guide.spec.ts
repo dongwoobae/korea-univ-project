@@ -177,33 +177,36 @@ test.describe("첫 방문 가이드", () => {
     });
   }
 
-  test("처음에는 불러오는 중에서 한 번에 가이드로 바뀌고, 단계가 바뀌는 동안 막은 그대로다", async ({
+  test("처음에는 불러오는 중에서 밝은 지도를 거치지 않고 가이드로 바뀌고, 단계가 바뀌는 동안 막은 그대로다", async ({
     page,
   }) => {
     await page.addInitScript(() => {
-      const frames: string[] = [];
-      Object.assign(window, { guideFrames: frames });
+      const looks: string[] = [];
+      Object.assign(window, { guideLooks: looks });
+      const opaque = (element: Element | null) =>
+        element !== null && getComputedStyle(element).opacity === "1";
       const record = () => {
         requestAnimationFrame(record);
-        const card = document.querySelector<HTMLElement>(".ku-guide-card");
+        const card = document.querySelector(".ku-guide-card");
         if (!card) return;
-        const shown = card.dataset.shown === "true";
-        const frame = [
-          document.querySelector(".ku-map-loading") ? "불러오는 중" : "지도",
-          document.querySelector(".ku-guide-shade path") ? "막" : "막 없음",
-          shown ? "카드" : "카드 없음",
-          // 보이는 카드의 글꼴이 늦게 바뀌면 카드가 두 번 뜬 것처럼 보인다
-          ...(shown && document.fonts.status === "loading"
-            ? ["글꼴 받는 중"]
-            : []),
-        ].join(", ");
-        if (frame !== frames.at(-1)) frames.push(frame);
+        const shade = opaque(document.querySelector(".ku-guide-shade"));
+        const look = document.querySelector(".ku-map-loading")
+          ? "불러오는 중"
+          : !shade
+            ? "밝은 지도"
+            : !opaque(card)
+              ? "막뿐"
+              : // 보이는 카드의 글꼴이 늦게 바뀌면 카드가 두 번 뜬 것처럼 보인다
+                document.fonts.status === "loading"
+                ? "글꼴이 덜 온 가이드"
+                : "가이드";
+        if (look !== looks.at(-1)) looks.push(look);
       };
       requestAnimationFrame(record);
     });
-    const frames = () =>
+    const looks = () =>
       page.evaluate(
-        () => (window as unknown as { guideFrames: string[] }).guideFrames,
+        () => (window as unknown as { guideLooks: string[] }).guideLooks,
       );
     await openMap(page, MOBILE, { firstVisit: true }, () =>
       slowGuideFont(page),
@@ -211,14 +214,13 @@ test.describe("첫 방문 가이드", () => {
     await expectStep(page, "1 / 4", "경사도 보기");
     // 글꼴이 오고도 남을 시간을 둔다
     await page.waitForTimeout(500);
-    expect(await frames()).toEqual([
-      "불러오는 중, 막 없음, 카드 없음",
-      "지도, 막, 카드",
-    ]);
+    expect(await looks()).toEqual(["불러오는 중", "가이드"]);
 
     await next(page).click();
     await expectStep(page, "2 / 4", "배리어프리 시설 고르기");
-    expect((await frames()).slice(1).join()).not.toMatch(/불러오는 중|막 없음/);
+    expect((await looks()).slice(1).join()).not.toMatch(
+      /불러오는 중|밝은 지도/,
+    );
   });
 
   test("다시 보기에서는 불러오는 중 막이 나오지 않는다", async ({ page }) => {
