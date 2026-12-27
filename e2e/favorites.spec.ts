@@ -128,7 +128,7 @@ test.describe("시설 담기", () => {
   }) => {
     await openMap(page, MOBILE);
     await menuButton(page, /^검색/).click();
-    await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+    await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
     await page.getByRole("option").first().click();
     const panel = page.locator(".ku-side-panel");
     const card = (name: string) =>
@@ -438,7 +438,7 @@ test.describe("즐겨찾기만 보기", () => {
     await openWithOther(page, MOBILE);
     await viewFavorites(page);
     await menuButton(page, /^검색/).click();
-    await page.getByPlaceholder("건물 검색...").fill("다람쥐길");
+    await page.getByPlaceholder("건물·시설 검색").fill("다람쥐길");
     await page.locator('.ku-search-result[data-kind="landmark"]').click();
     await expect(landmarks(page)).toHaveCount(1);
     await expect(bar(page)).toHaveCount(0);

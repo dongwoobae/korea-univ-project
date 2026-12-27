@@ -60,7 +60,7 @@ test.describe("공개 지도 P0 개선 (모바일·데이터 오류)", () => {
     });
     await page.goto("/");
 
-    await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+    await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
     await page.getByText("중앙도서관", { exact: true }).last().click();
 
     await expect(

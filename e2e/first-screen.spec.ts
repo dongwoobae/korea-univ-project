@@ -129,7 +129,7 @@ test.describe("시안의 첫 화면", () => {
       sheet.getByRole("switch", { name: "경사도 표시" }),
     ).not.toBeChecked();
     await menuButton(page, /^검색/).click();
-    await expect(page.getByPlaceholder("건물 검색...")).toBeFocused();
+    await expect(page.getByPlaceholder("건물·시설 검색")).toBeFocused();
     await expect(sheet).toHaveCount(0);
     await expect(page.locator("#map-search-panel")).toBeVisible();
   });
@@ -230,7 +230,7 @@ test.describe("시안의 첫 화면", () => {
     await page.setViewportSize({ width: 375, height: 667 });
     await openMap(page);
     await menuButton(page, /^검색/).click();
-    await page.getByPlaceholder("건물 검색...").fill("다람쥐길");
+    await page.getByPlaceholder("건물·시설 검색").fill("다람쥐길");
     await page.locator('.ku-search-result[data-kind="landmark"]').click();
     await expect(landmark(page)).toHaveCount(1);
   });
@@ -430,7 +430,7 @@ test.describe("상단 시설 줄(설계 1장)", () => {
     await expect(quickBar(page)).toBeVisible();
     await menuButton(page, /^검색/).click();
     await expect(quickBar(page)).toBeHidden();
-    await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+    await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
     await page.getByRole("option").first().click();
     await expect(page.locator(".ku-side-panel")).toBeVisible();
     await expect(quickBar(page)).toBeHidden();
@@ -446,7 +446,7 @@ test.describe("상단 시설 줄(설계 1장)", () => {
       await page.setViewportSize(viewport);
       await openMap(page);
       if (viewport.width === 1024) await expect(quickBar(page)).toBeVisible();
-      await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+      await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
       await page.getByRole("option").first().click();
       await expect(page.locator(".ku-side-panel")).toBeVisible();
       await expect(quickBar(page)).toBeHidden();

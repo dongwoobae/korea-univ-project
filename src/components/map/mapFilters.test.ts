@@ -26,6 +26,7 @@ describe("지도 필터", () => {
     expect(INITIAL_FILTERS).toEqual({
       current: { ...NOTHING, campuses: campuses(true) },
       saved: null,
+      asked: null,
     });
   });
 
@@ -78,9 +79,10 @@ describe("즐겨찾기만 보기", () => {
     const inside = run(...before, { type: "enterFavorites" });
     expect(inside.current).toEqual(NOTHING);
     expect(inside.saved).toEqual(run(...before).current);
-    expect(mapFiltersReducer(inside, { type: "exitFavorites" })).toEqual(
-      run(...before),
-    );
+    expect(mapFiltersReducer(inside, { type: "exitFavorites" })).toMatchObject({
+      current: run(...before).current,
+      saved: null,
+    });
   });
 
   it("두 번 들어가도 켜기 전 필터를 잃지 않고, 보지 않을 때 나와도 그대로다", () => {
@@ -90,8 +92,8 @@ describe("즐겨찾기만 보기", () => {
         { type: "enterFavorites" },
         { type: "enterFavorites" },
         { type: "exitFavorites" },
-      ),
-    ).toEqual(run(...before));
+      ).current,
+    ).toEqual(run(...before).current);
     expect(run(...before, { type: "exitFavorites" })).toEqual(run(...before));
   });
 
@@ -113,9 +115,60 @@ describe("즐겨찾기만 보기", () => {
       { campuses: { ...campuses(false), 자연계: true } },
     ],
   ])("%o: 보기가 끝나고 켠 것만 남는다", (action, changed) => {
-    expect(run(...before, { type: "enterFavorites" }, action)).toEqual({
+    expect(run(...before, { type: "enterFavorites" }, action)).toMatchObject({
       current: { ...NOTHING, ...changed },
       saved: null,
     });
+  });
+});
+
+// 설계: docs/specs/2026-12-27-search-empty-feedback-design.md 1장
+describe("없다고 안내할 종류", () => {
+  const lounge: FilterAction = { type: "toggleType", code: "student_lounge" };
+  const asked = (...actions: FilterAction[]) => run(...actions).asked;
+
+  it("버튼으로 켠 종류이고, 껐다 다시 켜면 다시 그 종류다", () => {
+    expect(asked(lounge)).toBe("student_lounge");
+    expect(asked(lounge, lounge)).toBeNull();
+    expect(asked(lounge, lounge, lounge)).toBe("student_lounge");
+  });
+
+  it("다른 종류를 켜면 그 종류로 바뀌고, 끄면 비운다", () => {
+    const ramp: FilterAction = { type: "toggleType", code: "ramp" };
+    expect(asked(lounge, ramp)).toBe("ramp");
+    expect(asked(ramp, lounge, ramp)).toBeNull();
+  });
+
+  it("전체 선택과 즐겨찾기만 보기와 닫기는 비운다", () => {
+    const all: FilterAction = {
+      type: "setTypes",
+      codes: ["student_lounge"],
+      active: true,
+    };
+    expect(asked(all)).toBeNull();
+    expect(asked(lounge, all)).toBeNull();
+    expect(asked(lounge, { type: "enterFavorites" })).toBeNull();
+    expect(
+      asked(lounge, { type: "enterFavorites" }, { type: "exitFavorites" }),
+    ).toBeNull();
+    const closed = run(lounge, { type: "dismissAsked" });
+    expect(closed.asked).toBeNull();
+    expect(closed.current.types).toEqual({ student_lounge: true });
+  });
+
+  it("다른 필터를 바꾸거나 다른 시설로 가도 남는다", () => {
+    expect(
+      asked(
+        lounge,
+        { type: "toggleSlope" },
+        { type: "toggleLandmarks" },
+        { type: "toggleCampus", campus: "자연계" },
+        { type: "showType", code: "ramp" },
+      ),
+    ).toBe("student_lounge");
+  });
+
+  it("즐겨찾기만 보다가 켜도 그 종류다", () => {
+    expect(asked({ type: "enterFavorites" }, lounge)).toBe("student_lounge");
   });
 });

@@ -19,7 +19,9 @@ import {
   type FacilityStyle,
 } from "@/lib/facilityStyleCatalog";
 import { useFacilityTypes } from "@/lib/facilityTypesStore";
+import { translations } from "@/lib/translations";
 import FacilityStar from "./FacilityStar";
+import { FeedbackOpener } from "./FeedbackButton";
 import MapMarker from "./MapMarker";
 import { facilityBuilding, localizedPlace } from "./facilityDisplay";
 import { facilityMarkerName } from "./markerName";
@@ -77,9 +79,11 @@ function localized(
 const FacilityPopup = memo(function FacilityPopup({
   facility: f,
   lang,
+  onSuggestEdit,
 }: {
   facility: MapFacility;
   lang: "ko" | "en" | "zh";
+  onSuggestEdit: (facility: MapFacility) => void;
 }) {
   const { title, type, place } = localizedPlace(f, lang);
   const description = localized(
@@ -124,6 +128,12 @@ const FacilityPopup = memo(function FacilityPopup({
               {description}
             </div>
           )}
+          <FeedbackOpener
+            className="ku-popup-edit"
+            onOpen={() => onSuggestEdit(f)}
+          >
+            <span>{translations[lang].suggestEdit}</span>
+          </FeedbackOpener>
         </div>
         <FacilityStar
           id={f.id}
@@ -142,6 +152,8 @@ interface FacilityMarkersProps {
   /** 참조가 바뀌면 memo가 깨진다. setState를 그대로 넘긴다 */
   onHover: (key: string | null) => void;
   onOpen: (key: string) => void;
+  /** 정보창까지 내려간다. 참조가 바뀌면 열린 정보창이 다시 그려져 지도가 움직인다 */
+  onSuggestEdit: (facility: MapFacility) => void;
 }
 
 function FacilityMarkers({
@@ -149,6 +161,7 @@ function FacilityMarkers({
   zoom,
   onHover,
   onOpen,
+  onSuggestEdit,
 }: FacilityMarkersProps) {
   const { lang } = useLanguage();
   const map = useMap();
@@ -229,7 +242,7 @@ function FacilityMarkers({
             labelOffset={16}
             onHover={(hovered) => onHover(hovered ? key : null)}
             onOpen={() => onOpen(key)}
-            // lat/lng는 /api/facilities에서 not-null 필터를 거쳐 항상 존재
+            // useMapData가 좌표 있는 시설만 넘긴다
             position={[f.lat!, f.lng!]}
             icon={facilityMarkerIcon(
               facilityStyleOf(types, f.facility_types?.code),
@@ -244,7 +257,11 @@ function FacilityMarkers({
             itemKeys={[key]}
             zIndexOffset={500}
           >
-            <FacilityPopup facility={f} lang={lang} />
+            <FacilityPopup
+              facility={f}
+              lang={lang}
+              onSuggestEdit={onSuggestEdit}
+            />
           </MapMarker>
         );
       })}

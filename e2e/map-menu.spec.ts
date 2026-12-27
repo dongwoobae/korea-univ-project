@@ -142,7 +142,7 @@ test.describe("공개 지도 메뉴 — 웹 접힌 줄", () => {
     await page.goto("/");
 
     await menuButton(page, "검색").click();
-    const input = page.getByPlaceholder("건물 검색...");
+    const input = page.getByPlaceholder("건물·시설 검색");
     await input.fill("다람쥐길");
     await page.locator('.ku-search-result[data-kind="landmark"]').click();
     await expect(page.locator("#map-search-panel")).toHaveCount(0);

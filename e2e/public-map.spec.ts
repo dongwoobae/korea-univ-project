@@ -28,7 +28,7 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     await page.goto("/");
 
     await expect(page.locator(".leaflet-container")).toBeVisible();
-    await expect(page.getByPlaceholder("건물 검색...")).toBeVisible();
+    await expect(page.getByPlaceholder("건물·시설 검색")).toBeVisible();
     await expect(page.getByRole("button", { name: "현 위치" })).toContainText(
       "현 위치",
     );
@@ -94,7 +94,7 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
 
   test("건물 검색, 상세 패널, 즐겨찾기 영속성을 연결한다", async ({ page }) => {
     await page.goto("/");
-    await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+    await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
     await page.getByText("중앙도서관", { exact: true }).last().click();
 
     await expect(page.getByText("중앙 엘리베이터")).toBeVisible();
@@ -153,7 +153,7 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     await turnOnLandmarks(page);
     await page.getByTitle("English").click();
 
-    await expect(page.getByPlaceholder("Search buildings...")).toBeVisible();
+    await expect(page.getByPlaceholder("Buildings, facilities")).toBeVisible();
     await page
       .locator("#map-filter-panel")
       .getByRole("button", { name: /Ramp/ })
@@ -175,7 +175,7 @@ test.describe("공개 지도 핵심 사용자 흐름", () => {
     ).toBeVisible();
 
     await page.getByTitle("中文").click();
-    await expect(page.getByPlaceholder("搜索建筑...")).toBeVisible();
+    await expect(page.getByPlaceholder("搜索建筑和设施")).toBeVisible();
   });
 
   test("피드백을 서버로 제출하고 개인정보 안내를 제공한다", async ({
@@ -242,7 +242,7 @@ test("건물 사진을 크게 보고 내려받는다", async ({ page }) => {
     sort_order: 1,
   });
   await page.goto("/");
-  await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+  await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
   await page.getByText("중앙도서관", { exact: true }).last().click();
 
   const open = page.getByRole("button", { name: "사진 크게 보기" });

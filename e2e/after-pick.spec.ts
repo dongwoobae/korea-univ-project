@@ -89,7 +89,7 @@ test("검색한 명소는 꺼져 있어도 정보창까지 열린다", async ({ 
   await installMockBackend(page);
   await openMap(page);
   await menuButton(page, /^검색/).click();
-  await page.getByPlaceholder("건물 검색...").fill("다람쥐길");
+  await page.getByPlaceholder("건물·시설 검색").fill("다람쥐길");
   await page.locator('.ku-search-result[data-kind="landmark"]').click();
   await expect(page.locator(".leaflet-popup-content")).toContainText(
     "학생들이 쉬어가는 길",
@@ -102,7 +102,7 @@ test("펼친 웹에서 검색한 명소의 정보창을 닫아도 결과 목록�
   await page.setViewportSize({ width: 1280, height: 800 });
   await installMockBackend(page);
   await openMap(page);
-  await page.getByPlaceholder("건물 검색...").fill("다람쥐길");
+  await page.getByPlaceholder("건물·시설 검색").fill("다람쥐길");
   await page.locator('.ku-search-result[data-kind="landmark"]').click();
   const popup = page.locator(".leaflet-popup-content");
   await expect(popup).toBeFocused();

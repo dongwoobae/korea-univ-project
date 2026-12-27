@@ -473,7 +473,7 @@ test.describe("사용법 다시 보기", () => {
     page,
   }) => {
     await openMap(page, WEB, {});
-    await page.getByPlaceholder("건물 검색...").fill("SK미래관");
+    await page.getByPlaceholder("건물·시설 검색").fill("SK미래관");
     await page.getByRole("option").first().click();
     await expect(panel(page)).toHaveAttribute("data-visible", "true");
     await replay(page).click();
@@ -498,7 +498,7 @@ test.describe("사용법 다시 보기", () => {
     page,
   }) => {
     await openMap(page, WEB, {});
-    await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+    await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
     await page.getByRole("option").first().click();
     await expect(panel(page)).toHaveAttribute("data-visible", "true");
     await replay(page).click();

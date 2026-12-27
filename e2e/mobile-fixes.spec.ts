@@ -25,7 +25,7 @@ async function openMap(page: Page) {
 
 async function openLibrary(page: Page) {
   await menuButton(page, "검색").click();
-  await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+  await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
   await page.getByRole("option").filter({ hasText: "중앙도서관" }).click();
   await expect(page.locator(".ku-side-panel")).toHaveAttribute(
     "data-visible",

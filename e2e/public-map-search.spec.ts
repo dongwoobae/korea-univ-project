@@ -49,7 +49,7 @@ test.describe("공개 지도 통합 검색 · 콤보박스", () => {
     );
 
     await page.goto("/");
-    const input = page.getByPlaceholder("건물 검색...");
+    const input = page.getByPlaceholder("건물·시설 검색");
     await input.fill("중앙");
     await expect(page.getByRole("option")).toHaveCount(2);
 

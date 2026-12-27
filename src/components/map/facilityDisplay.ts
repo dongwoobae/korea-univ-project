@@ -1,4 +1,4 @@
-import type { LangCode } from "@/lib/translations";
+import { translations, type LangCode } from "@/lib/translations";
 import type { FacilityType, Favorite, MapFacility } from "@/types/domain";
 
 /** 시안의 짧은 이름. 여기 없는 종류는 DB 이름을 쓴다(docs/specs/2026-12-23-ux-mockup-match-design.md 2장) */
@@ -51,7 +51,45 @@ export function facilityShortLabel(type: LabeledType, lang: LangCode) {
 }
 
 export function facilityPlaceLabel(type: LabeledType, lang: LangCode) {
-  return displayOf(type.code)?.place?.[lang] ?? dbLabel(type, lang);
+  return (
+    displayOf(type.code)?.place?.[lang] ??
+    // DB의 종류를 받지 못했으면 짧은 이름이라도 쓴다
+    (dbLabel(type, lang) || facilityShortLabel(type, lang))
+  );
+}
+
+/** DB의 종류를 받기 전에도 검색어가 종류 이름인지 알아본다 */
+export const KNOWN_TYPES: readonly LabeledType[] = Object.keys(DISPLAY).map(
+  (code) => ({ code }),
+);
+
+/** 받침으로 "이"와 "가"를 고른다. 관리자가 종류를 더할 수 있어 한글로 끝나지 않을 수 있다 */
+function withSubjectParticle(word: string) {
+  const last = word.charCodeAt(word.length - 1) - 0xac00;
+  if (!(last >= 0 && last <= 0xd7a3 - 0xac00)) return `${word}이(가)`;
+  return word + (last % 28 ? "이" : "가");
+}
+
+/** 지도에 한 곳도 없는 종류의 안내(docs/specs/2026-12-27-search-empty-feedback-design.md 1장).
+ * 좌표 없이 등록된 곳이 있으면(`registered`) 없다고 하지 않는다 */
+export function missingFacilityText(
+  type: LabeledType,
+  lang: LangCode,
+  registered = false,
+) {
+  const label = facilityShortLabel(type, lang);
+  // 영어는 문장 가운데라 소문자다. AED 같은 줄임말은 그대로 둔다
+  const name =
+    lang === "ko"
+      ? withSubjectParticle(label)
+      : lang === "en" && label !== label.toUpperCase()
+        ? label.toLowerCase()
+        : label;
+  const words = translations[lang];
+  return (registered ? words.unplacedFacility : words.missingFacility).replace(
+    "{name}",
+    name,
+  );
 }
 
 interface PlaceNames {

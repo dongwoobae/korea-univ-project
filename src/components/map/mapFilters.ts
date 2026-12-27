@@ -18,6 +18,9 @@ export interface FilterState {
   current: MapFilters;
   /** 있으면 즐겨찾기만 보는 중이다 */
   saved: MapFilters | null;
+  /** 마지막에 버튼으로 켠 종류. 한 곳도 없으면 없다고 안내한다
+   * (docs/specs/2026-12-27-search-empty-feedback-design.md 1장) */
+  asked: string | null;
 }
 
 export type FilterAction =
@@ -30,7 +33,8 @@ export type FilterAction =
   | { type: "showLandmarks" }
   | { type: "toggleSlope" }
   | { type: "enterFavorites" }
-  | { type: "exitFavorites" };
+  | { type: "exitFavorites" }
+  | { type: "dismissAsked" };
 
 const allCampuses = (active: boolean): CampusFlags => ({
   인문사회계: active,
@@ -49,6 +53,7 @@ const NOTHING: MapFilters = {
 export const INITIAL_FILTERS: FilterState = {
   current: { ...NOTHING, campuses: allCampuses(true) },
   saved: null,
+  asked: null,
 };
 
 function changed(filters: MapFilters, action: FilterAction): MapFilters {
@@ -86,15 +91,33 @@ function changed(filters: MapFilters, action: FilterAction): MapFilters {
   }
 }
 
+function askedAfter(state: FilterState, action: FilterAction) {
+  switch (action.type) {
+    case "toggleType":
+      return state.current.types[action.code] ? null : action.code;
+    // 한꺼번에 켠 사람은 그 종류를 찾는 것이 아니다
+    case "setTypes":
+      return null;
+    default:
+      return state.asked;
+  }
+}
+
 export function mapFiltersReducer(
   state: FilterState,
   action: FilterAction,
 ): FilterState {
   switch (action.type) {
     case "enterFavorites":
-      return state.saved ? state : { current: NOTHING, saved: state.current };
+      return state.saved
+        ? state
+        : { current: NOTHING, saved: state.current, asked: null };
     case "exitFavorites":
-      return state.saved ? { current: state.saved, saved: null } : state;
+      return state.saved
+        ? { ...state, current: state.saved, saved: null }
+        : state;
+    case "dismissAsked":
+      return { ...state, asked: null };
     // 담은 곳까지 가는 길을 보려고 켠다. 보기를 끝내지 않는다
     case "toggleSlope":
       return {
@@ -103,6 +126,10 @@ export function mapFiltersReducer(
       };
     default:
       // 보는 중이면 모두 꺼진 필터에서 하나를 켠 것이라, 그것만 남기고 보기를 끝낸다
-      return { current: changed(state.current, action), saved: null };
+      return {
+        current: changed(state.current, action),
+        saved: null,
+        asked: askedAfter(state, action),
+      };
   }
 }

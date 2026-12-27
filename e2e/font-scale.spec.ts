@@ -306,7 +306,7 @@ test.describe("글자 크기 — 150%에서 넘치지 않는다", () => {
       slope: "Slope",
       ramp: "Ramp",
       fontScale: "Text size",
-      placeholder: "Search buildings...",
+      placeholder: "Buildings, facilities",
       library: "Central Library",
       request: "Suggest a facility",
     },

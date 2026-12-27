@@ -107,7 +107,7 @@ test("Esc는 메뉴 패널, 정보창, 건물 상세 차례로 하나씩 닫고,
   await openMap(page);
   await quick(page, "경사로").click();
   await menuButton(page, /^검색/).click();
-  await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+  await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
   await page.locator('.ku-search-result[data-kind="building"]').click();
   const detail = page.locator(".ku-side-panel");
   await expect(detail).toBeVisible();

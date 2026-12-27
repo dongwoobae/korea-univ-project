@@ -4,25 +4,30 @@ import type { SourceStatus } from "./useMapData";
 
 /** 공개 지도 첫 화면의 규칙. 설계: docs/specs/2026-12-22-ux-improvements-design.md */
 
-export type BrowseEmptyReason = "loading" | "error" | "none" | "outside";
+export type BrowseEmptyReason =
+  "loading" | "error" | "none" | "noneOnMap" | "outside";
 
 /** 목록이 빈 까닭(설계 3장). `statuses`는 켠 것이 기대는 소스들의 상태다 */
 export function browseEmptyReason({
   statuses,
   anyActive,
+  noneOnMap,
 }: {
   statuses: SourceStatus[];
   anyActive: boolean;
+  /** 켠 종류가 모두 지도에 한 곳도 없다. 지도를 옮겨도 나오지 않는다 */
+  noneOnMap: boolean;
 }): BrowseEmptyReason {
   if (statuses.includes("error")) return "error";
   if (statuses.includes("loading")) return "loading";
-  return anyActive ? "outside" : "none";
+  if (!anyActive) return "none";
+  return noneOnMap ? "noneOnMap" : "outside";
 }
 
 export type ViewportKind = "portrait" | "landscape" | "web";
 
 const GAP = 12;
-/** 상단 시설 줄 아래. map-ui.css의 .ku-quick-bar·.ku-map-error와 같이 바꾼다. 웹은 줄이 넘칠 때 스크롤 막대가 더 붙는다 */
+/** 상단 시설 줄 아래. map-ui.css의 .ku-quick-bar·.ku-map-notices와 같이 바꾼다. 웹은 줄이 넘칠 때 스크롤 막대가 더 붙는다 */
 const TOP = { compact: 72, web: 80 };
 /** 왼쪽 메뉴 끝 + 12px. map-ui.css의 .ku-quick-bar 왼쪽에 줄 안쪽 여백 4px을 더한 값과 같다 */
 const WEB_LEFT = { rail: 96, expanded: 300, bar: GAP };
