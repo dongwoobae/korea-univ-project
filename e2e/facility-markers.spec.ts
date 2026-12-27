@@ -74,7 +74,7 @@ test("시설은 좌표에 가운데를 둔 24px 원이고, 누른 것만 끝이 
     .toBe(true);
 
   await pin(page, "f-building").click();
-  await expect(popup(page)).toContainText("중앙 엘리베이터");
+  await expect(popup(page)).toContainText("1층 · 중앙");
   await expect
     .poll(async () => {
       const point = await elevatorPoint(page);

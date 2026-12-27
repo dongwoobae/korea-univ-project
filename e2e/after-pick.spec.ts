@@ -62,18 +62,15 @@ test("목록에서 고르면 묶음이 풀리고 정보창이 열려 초점이 �
   await page.getByRole("button", { name: "축소" }).click();
   await expect(page.getByTestId("facility-marker-cluster")).toHaveCount(1);
   await menuButton(page, /^목록/).click();
-  const row = browseRow(page, "중앙 엘리베이터");
-  await expect(row).toContainText("중앙도서관 · 1층 · 엘리베이터");
-  await row.click();
-  await expect(popup).toContainText("중앙 엘리베이터");
+  await browseRow(page, "1층 · 중앙").click();
   await expect(popup).toBeFocused();
-  await expect(popup).toHaveAccessibleName("중앙 엘리베이터");
+  await expect(popup).toHaveAccessibleName("중앙도서관 엘리베이터 1층 · 중앙");
   await page.locator(".leaflet-popup-close-button").click();
   await expect(menuButton(page, /^목록/)).toBeFocused();
 
   // 이미 그 자리여서 지도가 움직이지 않아도 열린다
   await menuButton(page, /^목록/).click();
-  await browseRow(page, "중앙 엘리베이터").click();
+  await browseRow(page, "1층 · 중앙").click();
   await expect(popup).toBeFocused();
 });
 
@@ -82,9 +79,9 @@ test("목록 줄을 두 번 눌러도 정보창이 열린다", async ({ page }) 
   await openMap(page);
   await quick(page, "엘리베이터").click();
   await menuButton(page, /^목록/).click();
-  await browseRow(page, "중앙 엘리베이터").dblclick();
+  await browseRow(page, "1층 · 중앙").dblclick();
   await expect(page.locator(".leaflet-popup-content")).toContainText(
-    "중앙 엘리베이터",
+    "1층 · 중앙",
   );
 });
 
@@ -176,12 +173,12 @@ test("위성에서는 테마를 바꿔도 사진이 그대로이고 마커 테�
   await expect(photo).toHaveAttribute("data-kept", "");
 });
 
-// docs/specs/2026-12-24-ux-remaining-design.md 3장
+// docs/specs/2026-12-24-ux-remaining-design.md 3장, 2026-12-27-facility-names-and-icons-design.md 3장
 for (const { theme, mixed } of [
   { theme: undefined, mixed: "rgb(71, 85, 105)" },
   { theme: "dark" as const, mixed: "rgb(100, 116, 139)" },
 ])
-  test(`묶음은 한 종류면 그 시설의 색과 아이콘이고, 섞이면 회색이다(${theme ?? "light"})`, async ({
+  test(`묶음은 한 종류면 그 시설의 색과 아이콘이고, 섞이면 회색에 숫자뿐이다(${theme ?? "light"})`, async ({
     page,
   }) => {
     const state = await installMockBackend(page, { theme });
@@ -198,5 +195,16 @@ for (const { theme, mixed } of [
     await quick(page, "엘리베이터").click();
     await expect(cluster).toHaveCount(1);
     await expect(cluster).toHaveCSS("background-color", mixed);
-    await expect(cluster.locator(".lucide-accessibility")).toBeVisible();
+    await expect(cluster).toHaveText("4");
+    await expect(cluster.locator("svg")).toHaveCount(0);
+    const center = async (target: typeof cluster) => {
+      const box = (await target.boundingBox())!;
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    const [circle, count] = [
+      await center(cluster),
+      await center(cluster.locator("strong")),
+    ];
+    expect(Math.abs(circle[0] - count[0])).toBeLessThan(0.6);
+    expect(Math.abs(circle[1] - count[1])).toBeLessThan(0.6);
   });

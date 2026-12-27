@@ -47,7 +47,7 @@ test("키보드만으로 시설을 켜고 목록에서 골라 정보창을 닫�
 
   await menuButton(page, /^목록/).press("Enter");
   await page
-    .locator(".ku-map-browse-list button", { hasText: "중앙 엘리베이터" })
+    .locator(".ku-map-browse-list button", { hasText: "1층 · 중앙" })
     .press("Enter");
   const popup = page.locator(".leaflet-popup-content");
   await expect(popup).toBeFocused();

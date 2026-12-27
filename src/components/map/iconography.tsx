@@ -113,6 +113,23 @@ export function FacilityTypeIcon({ code, size = 18 }: FacilityTypeIconProps) {
   return <Icon size={size} aria-hidden="true" />;
 }
 
+/** 목록의 시설 그림. 바탕이 지도 핀과 같은 색이라 관리자가 색을 바꾸면 함께 바뀐다
+ * (docs/specs/2026-12-27-facility-names-and-icons-design.md 2장) */
+export function FacilityTypeBadge({
+  className,
+  ...icon
+}: FacilityTypeIconProps & { className: string }) {
+  const { types } = useFacilityTypes();
+  return (
+    <span
+      className={className}
+      style={{ background: facilityStyleOf(types, icon.code).color }}
+    >
+      <FacilityTypeIcon {...icon} />
+    </span>
+  );
+}
+
 export const LANDMARK_CATEGORY_ICON = Sparkles;
 
 interface LandmarkEmojiProps {
