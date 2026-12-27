@@ -27,6 +27,7 @@ export function FacilityChip({
     <button
       className={`ku-facility-${variant}`}
       type="button"
+      data-code={type.code}
       aria-pressed={active}
       onClick={onToggle}
       style={

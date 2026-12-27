@@ -19,6 +19,10 @@ type TooltipSource = "hover" | "pin" | "focus";
 /** 구간 칸은 번호, 계단 칸은 "stairs" */
 type LegendCell = number | "stairs";
 
+/** 아래 눈금 줄은 양 끝에 말이 있어, 구간이 이보다 많으면 각도가 겹친다
+ * (docs/specs/2026-12-27-search-empty-feedback-design.md 3장) */
+const MAX_BANDS_WITH_DEGREES = 4;
+
 interface SlopeBandsLegendProps {
   bands: readonly SlopeBand[];
   /** 관리자 화면은 언어 설정과 상관없이 한국어다 */
@@ -154,8 +158,13 @@ export default function SlopeBandsLegend({
             />
           ))}
         </div>
-        <div className="ku-slope-bands-ticks" aria-hidden="true">
-          {ticks("deg")}
+        <div
+          className="ku-slope-bands-ticks ku-slope-bands-ends"
+          aria-hidden="true"
+        >
+          <span>{words.guideGentle}</span>
+          {bands.length <= MAX_BANDS_WITH_DEGREES && ticks("deg")}
+          <span>{words.guideSteep}</span>
         </div>
       </div>
       {showStairs && (
@@ -177,6 +186,7 @@ export default function SlopeBandsLegend({
             <circle cx="12" cy="4" r="2.5" />
             <circle cx="21" cy="4" r="2.5" />
           </svg>
+          <span aria-hidden="true">{words.stairs}</span>
         </button>
       )}
       {openCell !== null && (
@@ -195,6 +205,7 @@ export default function SlopeBandsLegend({
           ) : (
             <>
               <strong>{bands[openCell].name}</strong>
+              <span>{slopeBandRangeLabel(bands, openCell, words)}</span>
               {bands[openCell].description && (
                 <span>{bands[openCell].description}</span>
               )}

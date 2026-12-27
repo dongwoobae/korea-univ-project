@@ -25,7 +25,7 @@ test.describe("시설 사진", () => {
     );
 
     await page.goto("/");
-    await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+    await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
     await page.getByText("중앙도서관", { exact: true }).last().click();
 
     const first = page.getByRole("button", {

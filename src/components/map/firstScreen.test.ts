@@ -11,9 +11,31 @@ it.each([
 ] as const)(
   "빈 목록의 까닭: %j · 켠 것 %s → %s",
   (statuses, anyActive, expected) => {
-    expect(browseEmptyReason({ statuses: [...statuses], anyActive })).toBe(
-      expected,
-    );
+    expect(
+      browseEmptyReason({
+        statuses: [...statuses],
+        anyActive,
+        noneOnMap: false,
+      }),
+    ).toBe(expected);
+  },
+);
+
+// 설계: docs/specs/2026-12-27-search-empty-feedback-design.md 1장
+it.each([
+  [["ready", "ready"], "noneOnMap"],
+  [["ready", "loading"], "loading"],
+  [["error", "ready"], "error"],
+] as const)(
+  "켠 종류가 지도에 한 곳도 없으면 %j일 때 %s",
+  (statuses, expected) => {
+    expect(
+      browseEmptyReason({
+        statuses: [...statuses],
+        anyActive: true,
+        noneOnMap: true,
+      }),
+    ).toBe(expected);
   },
 );
 

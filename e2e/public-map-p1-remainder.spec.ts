@@ -11,7 +11,7 @@ async function openLibraryPanel(
       .getByRole("navigation", { name: "지도 메뉴" })
       .getByRole("button", { name: "검색", exact: true })
       .click();
-  await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+  await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
   await page.getByText("중앙도서관", { exact: true }).last().click();
   await expect(page.locator(".ku-side-panel")).toBeVisible();
 }

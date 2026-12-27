@@ -57,7 +57,7 @@ export type BuildingWithCollege = Building & {
   colleges: Partial<Pick<College, "name" | "name_en" | "name_zh">> | null;
 };
 
-/** /api/facilities 응답 — 시설 Row + 조인된 유형/건물명 */
+/** /api/facilities 응답 — 시설 Row + 조인된 유형/건물명. 건물에 딸린 시설은 좌표가 없을 수 있다 */
 export type MapFacility = FacilityWithType & {
   buildings: Partial<Pick<Building, "name" | "name_en">> | null;
 };

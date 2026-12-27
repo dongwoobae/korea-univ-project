@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { assignCampusesToBuildings } from "@/lib/campusGeometry";
 import {
@@ -33,7 +33,12 @@ export function useMapData() {
   // 사용한다(전체 데이터를 직렬화해 비교하는 비용 회피).
   const [geoDataVersion, setGeoDataVersion] = useState(0);
   const [loadingMap, setLoadingMap] = useState(true);
-  const [facilities, setFacilities] = useState<MapFacility[]>([]);
+  const [allFacilities, setAllFacilities] = useState<MapFacility[]>([]);
+  // 핀·목록·즐겨찾기는 지도에 자리가 있어야 한다
+  const facilities = useMemo(
+    () => allFacilities.filter(({ lat, lng }) => lat !== null && lng !== null),
+    [allFacilities],
+  );
   const facilityTypesSnapshot = useFacilityTypes();
   const [slopes, setSlopes] = useState<SlopeSegment[]>([]);
   const [campusBoundaries, setCampusBoundaries] =
@@ -85,7 +90,7 @@ export function useMapData() {
         return r.json();
       })
       .then((data) => {
-        setFacilities(Array.isArray(data) ? data : []);
+        setAllFacilities(Array.isArray(data) ? data : []);
         setFacilitiesStatus("ready");
       })
       .catch((err) => {
@@ -160,7 +165,10 @@ export function useMapData() {
     geoData,
     geoDataVersion,
     loadingMap,
+    /** 좌표가 있는 시설 */
     facilities,
+    /** 건물 상세에만 있고 좌표가 없는 시설까지 */
+    allFacilities,
     facilityTypes: facilityTypesSnapshot.types,
     slopes,
     campusBoundaries,

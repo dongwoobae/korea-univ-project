@@ -176,7 +176,7 @@ test.describe("다크 모드 — 공개 지도", () => {
 
     await check("접힌 줄", ".ku-menu-nav--rail");
     await nav.getByRole("button", { name: "검색", exact: true }).click();
-    await page.getByPlaceholder("건물 검색...").fill("중앙");
+    await page.getByPlaceholder("건물·시설 검색").fill("중앙");
     await expect(page.getByRole("option").first()).toBeVisible();
     await check("검색", ".ku-menu-panel");
     await nav.getByRole("button", { name: "필터", exact: true }).click();
@@ -215,7 +215,7 @@ test.describe("다크 모드 — 공개 지도", () => {
     await expect(page.locator(".leaflet-popup")).toHaveCount(0);
 
     await nav.getByRole("button", { name: "검색", exact: true }).click();
-    await page.getByPlaceholder("건물 검색...").fill("중앙도서관");
+    await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
     await page.getByText("중앙도서관", { exact: true }).last().click();
     await expect(page.locator(".ku-side-panel")).toBeVisible();
     await page.waitForLoadState("networkidle");

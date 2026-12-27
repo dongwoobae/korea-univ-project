@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { MapFacility } from "@/types/domain";
-import { facilityPlace, localizedPlace } from "./facilityDisplay";
+import {
+  facilityPlace,
+  localizedPlace,
+  missingFacilityText,
+} from "./facilityDisplay";
 
 const RAMP = { placeLabel: "경사로", dbTypeLabel: "경사로" };
 const RESTROOM = {
@@ -222,4 +226,44 @@ describe("다른 언어", () => {
     expect(localizedPlace(item, "en").type).toBe("Accessible restroom");
     expect(localizedPlace(item, "zh").type).toBe("无障碍卫生间");
   });
+});
+
+// 설계: docs/specs/2026-12-27-search-empty-feedback-design.md 1장
+describe("한 곳도 없는 종류의 안내", () => {
+  const shuttle = { code: "shuttle", label: "셔틀 정류소" };
+
+  it.each([
+    ["받침이 있으면 이", { code: "student_lounge" }, "휴게실이"],
+    ["받침이 없으면 가", { code: "parking" }, "주차가"],
+    ["DB 이름만 있는 종류", shuttle, "셔틀 정류소가"],
+    ["한글로 끝나지 않는다", { code: "aed", label: "AED" }, "AED이(가)"],
+  ])("%s", (_name, type, words) =>
+    expect(missingFacilityText(type, "ko")).toBe(`아직 등록된 ${words} 없어요`),
+  );
+
+  it("영어는 문장 안의 말이라 소문자이고 줄임말은 그대로다", () => {
+    expect(missingFacilityText({ code: "student_lounge" }, "en")).toBe(
+      "No lounge has been added yet",
+    );
+    expect(missingFacilityText({ code: "aed", label: "AED" }, "en")).toBe(
+      "No AED has been added yet",
+    );
+  });
+
+  it("좌표가 없어 지도에만 없으면 등록되지 않았다고 하지 않는다", () => {
+    const text = (lang: "ko" | "en" | "zh") =>
+      missingFacilityText({ code: "student_lounge" }, lang, true);
+    expect(text("ko")).toBe(
+      "지도에 표시된 휴게실이 없어요. 검색하면 있는 건물이 나와요.",
+    );
+    expect(text("en")).toBe(
+      "No lounge is on the map yet. Search to find buildings that have one.",
+    );
+    expect(text("zh")).toBe("地图上还没有休息室。搜索可查看所在建筑。");
+  });
+
+  it("중국어", () =>
+    expect(missingFacilityText({ code: "student_lounge" }, "zh")).toBe(
+      "尚未登记休息室",
+    ));
 });

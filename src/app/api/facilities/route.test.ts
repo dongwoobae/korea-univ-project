@@ -40,6 +40,26 @@ describe("GET /api/facilities", () => {
     ]);
   });
 
+  // 건물에만 딸린 시설은 검색에서 그 건물로 간다(docs/specs/2026-12-27-search-empty-feedback-design.md 2.1)
+  it("좌표가 없어도 건물이 있으면 준다. 둘 다 없으면 갈 곳이 없어 뺀다", async () => {
+    const query = queryStub({
+      data: [
+        { ...facility("indoor", { name: "공학관" }), lat: null, lng: null },
+        { ...facility("nowhere", null), lat: null, lng: null },
+      ],
+      error: null,
+    });
+    from.mockReturnValue(query);
+    const { GET } = await import("./route");
+    const body = (await (await GET()).json()) as { id: string }[];
+    expect(body.map((row) => row.id)).toEqual(["indoor"]);
+    expect(
+      query.calls.some(
+        ({ args }) => args.includes("lat") || args.includes("lng"),
+      ),
+    ).toBe(false);
+  });
+
   it("조회가 실패하면 500이다", async () => {
     from.mockReturnValue(queryStub({ data: null, error: { message: "boom" } }));
     const { GET } = await import("./route");

@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { X } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
+import { FeedbackOpener } from "./FeedbackButton";
 import { FacilityTypeBadge, LandmarkEmoji } from "./iconography";
 import { MENU_PANEL_ID } from "./mapMenu";
 
@@ -19,14 +20,15 @@ export interface MapBrowseItem {
   lng: number;
 }
 
-/** 빈 까닭과 다시 시도. 다시 시도를 누르면 버튼이 사라지므로 초점을 글로 옮긴다 */
-export function EmptyNotice({
-  text,
-  onRetry,
-}: {
+export interface EmptyReason {
   text: string;
   onRetry?: () => void;
-}) {
+  /** 등록을 요청하는 창을 연다 */
+  onRequest?: () => void;
+}
+
+/** 빈 까닭과 할 수 있는 일. 다시 시도를 누르면 버튼이 사라지므로 초점을 글로 옮긴다 */
+export function EmptyNotice({ text, onRetry, onRequest }: EmptyReason) {
   const { t } = useLanguage();
   const ref = useRef<HTMLDivElement | null>(null);
   return (
@@ -44,6 +46,11 @@ export function EmptyNotice({
           {t("errRetry")}
         </button>
       )}
+      {onRequest && (
+        <FeedbackOpener className="ku-button" onOpen={onRequest}>
+          {t("requestFacility")}
+        </FeedbackOpener>
+      )}
     </div>
   );
 }
@@ -51,7 +58,7 @@ export function EmptyNotice({
 interface MapBrowsePanelProps {
   items: MapBrowseItem[];
   /** 목록이 비었을 때의 글. 까닭은 `Map`이 정한다(docs/specs/2026-12-22-ux-improvements-design.md 3장) */
-  empty: { text: string; onRetry?: () => void };
+  empty: EmptyReason;
   /** 켠 것 가운데 지금 화면 밖에 있는 수 */
   outsideCount: number;
   onShowAll: () => void;

@@ -38,6 +38,7 @@ import type {
 import "leaflet/dist/leaflet.css";
 import type {
   BuildingFeature,
+  FacilityType,
   Favorite,
   Landmark,
   MapFacility,
@@ -57,8 +58,12 @@ import {
   facilityPlaceLabel,
   localizedPlace,
   localizedValue,
+  missingFacilityText,
+  type LabeledType,
 } from "./facilityDisplay";
 import FeedbackButton from "./FeedbackButton";
+import FeedbackDialog from "./FeedbackDialog";
+import type { FeedbackTarget } from "./feedbackTarget";
 import FontScaleControl from "./FontScaleControl";
 import { favoriteRows, type FavoriteFacility } from "./favoriteRows";
 import FavoritesList from "./FavoritesList";
@@ -80,7 +85,7 @@ import PopupRequests, {
   type PopupTarget,
 } from "./PopupRequests";
 import FacilityQuickBar from "./FacilityQuickBar";
-import { browseEmptyReason } from "./firstScreen";
+import { browseEmptyReason, type BrowseEmptyReason } from "./firstScreen";
 import {
   BUILDING_LABEL_MIN_ZOOM,
   detailPadding,
@@ -90,9 +95,14 @@ import {
 } from "./buildingLabel";
 import { useMapData } from "./useMapData";
 import MapErrorBanner from "./MapErrorBanner";
-import { MapBrowsePanel, type MapBrowseItem } from "./MapBrowseList";
+import {
+  MapBrowsePanel,
+  type EmptyReason,
+  type MapBrowseItem,
+} from "./MapBrowseList";
 import MapMenuNav from "./MapMenuNav";
 import MapMenuPanel from "./MapMenuPanel";
+import MissingNotice from "./MissingNotice";
 import { INITIAL_FILTERS, mapFiltersReducer } from "./mapFilters";
 import type { MenuPanel } from "./mapMenu";
 import MapMarker from "./MapMarker";
@@ -105,6 +115,7 @@ import MapViewportObserver, {
   type MapViewport,
 } from "./MapViewportObserver";
 import { CARTO_ATTRIBUTION, getCartoTileUrl } from "@/lib/mapTiles";
+import { getPolygonRingCenter } from "@/lib/polygonCenter";
 import { useColorMode } from "@/lib/useColorMode";
 import { useFontScale } from "@/lib/useFontScale";
 import { useFavorites } from "@/lib/favorites";
@@ -335,6 +346,7 @@ export default function Map() {
     geoDataVersion,
     loadingMap,
     facilities,
+    allFacilities,
     facilityTypes,
     slopes,
     campusBoundaries,
@@ -380,6 +392,21 @@ export default function Map() {
   const [popupKey, setPopupKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [feedback, setFeedback] = useState<{
+    open: boolean;
+    target: FeedbackTarget | null;
+  }>({ open: false, target: null });
+  const feedbackButtonRef = useRef<HTMLButtonElement | null>(null);
+  const openFeedback = useCallback(
+    (target: FeedbackTarget | null) => setFeedback({ open: true, target }),
+    [],
+  );
+  const suggestEdit = useCallback(
+    (facility: MapFacility) => openFeedback({ kind: "edit", facility }),
+    [openFeedback],
+  );
+  const requestType = (type: LabeledType) =>
+    openFeedback({ kind: "add", type });
   const menu = useMapMenu(isMobile);
   const { dismiss: dismissMenu, handleBreakpoint } = menu;
   const [userLocation, setUserLocation] = useState<{
@@ -453,9 +480,36 @@ export default function Map() {
     visibleFacilities,
   ]);
 
+  /** 좌표가 없는 시설은 건물 가운데로 거리를 잰다 */
+  const buildingCenters = useMemo(() => {
+    const centers: Record<number, { lat: number; lng: number }> = {};
+    for (const feature of (geoData?.features ?? []) as BuildingFeature[]) {
+      const [lat, lng] = getPolygonRingCenter(feature);
+      centers[feature.properties.id] = { lat, lng };
+    }
+    return centers;
+  }, [geoData]);
+
   // 목록이 지도를 따라 다시 늘어서지 않게 지금 화면이 아니라 캠퍼스 가운데(알면 내 위치)에서 가까운 순이다
+  const facilityDistance = useCallback(
+    ({
+      lat,
+      lng,
+      building_id,
+    }: Pick<MapFacility, "lat" | "lng"> & { building_id?: number | null }) => {
+      const place =
+        lat !== null && lng !== null
+          ? { lat, lng }
+          : buildingCenters[building_id ?? -1];
+      if (!place) return Infinity;
+      return mapDistanceMeters(
+        userLocation ?? { lat: KU_CENTER[0], lng: KU_CENTER[1] },
+        place,
+      );
+    },
+    [buildingCenters, userLocation],
+  );
   const resultGroups = useMemo<FacilityResultGroup[]>(() => {
-    const origin = userLocation ?? { lat: KU_CENTER[0], lng: KU_CENTER[1] };
     return facilityTypes
       .filter(({ code }) => activeTypes[code])
       .map((type) => {
@@ -473,13 +527,10 @@ export default function Map() {
               lat: facility.lat!,
               lng: facility.lng!,
             }))
-            .sort(
-              (a, b) =>
-                mapDistanceMeters(origin, a) - mapDistanceMeters(origin, b),
-            ),
+            .sort((a, b) => facilityDistance(a) - facilityDistance(b)),
         };
       });
-  }, [activeTypes, facilities, facilityTypes, lang, userLocation]);
+  }, [activeTypes, facilities, facilityDistance, facilityTypes, lang]);
 
   // 건물 이름은 저장한 한국어 대신 지금 언어로 보인다
   const favoriteList = useMemo(
@@ -1026,7 +1077,26 @@ export default function Map() {
     });
   }
 
-  function handleFavoriteSelect({ id, name }: Favorite) {
+  function handleSearchFacility(facility: MapFacility) {
+    const building = facilityBuilding(facility);
+    if (facility.lat === null || facility.lng === null) {
+      if (building) handleBuildingPick(building);
+      return;
+    }
+    // 즐겨찾기만 보는 중에 이미 나와 있으면 보기를 끝내지 않는다
+    if (!favoritesOnly || !favorites.facilityIds.includes(facility.id))
+      dispatchFilters({
+        type: "showType",
+        code: facility.facility_types?.code ?? "",
+      });
+    moveAndOpenPopup({
+      key: `facility-${facility.id}`,
+      lat: facility.lat,
+      lng: facility.lng,
+    });
+  }
+
+  function handleBuildingPick({ id, name }: Favorite) {
     pickBuildingFromMenu(() => handleSelectById(id, name));
   }
 
@@ -1127,6 +1197,38 @@ export default function Map() {
     });
   }
 
+  const hasType = (list: MapFacility[], code: string) =>
+    list.some(({ facility_types }) => facility_types?.code === code);
+  /** 지도에 한 곳도 없는 종류의 안내. 좌표 없이 등록된 곳이 있으면 등록을 요청할 일이 아니다 */
+  function noneOnMapReason(type: FacilityType): EmptyReason {
+    const registered = hasType(allFacilities, type.code);
+    return {
+      text: missingFacilityText(type, lang, registered),
+      onRequest: registered ? undefined : () => requestType(type),
+    };
+  }
+  /** 켰는데 지도에 한 곳도 없는 종류. 시설을 받기 전이나 받지 못했을 때는 없는지 모른다 */
+  const missingType =
+    statuses.facilities === "ready" && filters.asked !== null
+      ? facilityTypes.find(
+          ({ code }) => code === filters.asked && !hasType(facilities, code),
+        )
+      : undefined;
+  const missing = missingType && noneOnMapReason(missingType);
+
+  /** 닫으면 버튼이 사라진다. 초점을 그 종류를 켠 상단 버튼에 돌려준다 */
+  function dismissMissing() {
+    const chip = document.querySelector(
+      `.ku-quick-bar [data-code="${CSS.escape(filters.asked ?? "")}"]`,
+    );
+    if (mapRef.current)
+      focusBack(
+        chip && chip.getClientRects().length > 0 ? chip : null,
+        mapRef.current,
+      );
+    dispatchFilters({ type: "dismissAsked" });
+  }
+
   const { layout, openPanel } = menu;
   useMapEscape(() => {
     if (openPanel) menu.closeAndRestoreFocus();
@@ -1154,7 +1256,12 @@ export default function Map() {
   if (showLandmarks) emptySources.push("landmarks");
   const failedSource =
     emptySources.find((source) => statuses[source] === "error") ?? "facilities";
-  const browseEmpty = {
+  const activeList = facilityTypes.filter(({ code }) => activeTypes[code]);
+  const listEmptyType =
+    !showLandmarks && !activeList.some(({ code }) => hasType(facilities, code))
+      ? (activeList.find(({ code }) => code === filters.asked) ?? activeList[0])
+      : undefined;
+  const browseEmptyReasons: Record<BrowseEmptyReason, EmptyReason> = {
     loading: { text: t("mapBrowseLoading") },
     error: {
       text: t(
@@ -1167,13 +1274,17 @@ export default function Map() {
       onRetry: retry[failedSource],
     },
     none: { text: t("mapBrowseNone") },
+    noneOnMap: listEmptyType ? noneOnMapReason(listEmptyType) : { text: "" },
     outside: { text: t("mapBrowseEmpty") },
-  }[
-    browseEmptyReason({
-      statuses: emptySources.map((source) => statuses[source]),
-      anyActive: showLandmarks || Object.values(activeTypes).some(Boolean),
-    })
-  ];
+  };
+  const browseEmpty =
+    browseEmptyReasons[
+      browseEmptyReason({
+        statuses: emptySources.map((source) => statuses[source]),
+        anyActive: showLandmarks || Object.values(activeTypes).some(Boolean),
+        noneOnMap: listEmptyType !== undefined,
+      })
+    ];
   const filterPanel = (
     <FilterPanel
       facilityTypes={facilityTypes}
@@ -1203,11 +1314,18 @@ export default function Map() {
   const searchProps = {
     geoData,
     landmarks,
+    facilities: allFacilities,
+    facilityTypes,
+    facilityStatus: statuses.facilities,
+    distance: facilityDistance,
     favorites: favorites.buildings,
     query: searchQuery,
     onQueryChange: setSearchQuery,
     onSelectBuilding: handleSearchBuilding,
     onSelectLandmark: handleSearchLandmark,
+    onSelectFacility: handleSearchFacility,
+    onRetryFacilities: retry.facilities,
+    onRequestType: requestType,
   };
 
   return (
@@ -1225,14 +1343,6 @@ export default function Map() {
           <div>{t("loadingMap")}</div>
         </div>
       )}
-
-      {/* 데이터 소스 오류 배너 (비차단·재시도) */}
-      <MapErrorBanner
-        statuses={statuses}
-        retry={retry}
-        t={t}
-        panelOpen={openPanel !== null}
-      />
 
       <MapContainer
         center={KU_CENTER}
@@ -1306,6 +1416,7 @@ export default function Map() {
           zoom={viewport?.zoom ?? 16}
           onHover={setHoveredKey}
           onOpen={setPopupKey}
+          onSuggestEdit={suggestEdit}
         />
         <LandmarkMarkers
           landmarks={landmarks}
@@ -1394,7 +1505,7 @@ export default function Map() {
 
       {/* 낭독기는 글과 함께 생긴 알림 자리를 읽지 않을 때가 있어 자리는 늘 둔다 */}
       <span className="ku-visually-hidden" role="status">
-        {favoritesOnly ? t("favoritesOnlyStatus") : ""}
+        {favoritesOnly ? t("favoritesOnlyStatus") : missing?.text}
       </span>
       {favoritesOnly && (
         <FavoritesOnlyBar
@@ -1416,6 +1527,27 @@ export default function Map() {
           hidden={quickBarHidden}
         />
       )}
+
+      {/* 상단 시설 줄 아래에 데이터 소스 오류 배너(비차단·재시도)와 없는 시설 안내를 쌓는다. 키보드로도 그 줄 다음이다 */}
+      <div
+        className="ku-map-notices"
+        data-layout={layout}
+        data-menu-panel-open={openPanel !== null}
+        data-detail-open={Boolean(selectedBuilding)}
+      >
+        <MapErrorBanner
+          statuses={statuses}
+          retry={retry}
+          t={t}
+          panelOpen={openPanel !== null}
+        />
+        {missing &&
+          !popupOpen &&
+          openPanel === null &&
+          !(layout === "bar" && selectedBuilding) && (
+            <MissingNotice {...missing} onClose={dismissMissing} />
+          )}
+      </div>
 
       {layout !== "expanded" && !(layout === "bar" && selectedBuilding) && (
         <MapMenuNav
@@ -1512,7 +1644,7 @@ export default function Map() {
               rows={favoriteList}
               onlyFavorites={favoritesOnly}
               onToggleOnlyFavorites={toggleOnlyFavorites}
-              onSelectBuilding={handleFavoriteSelect}
+              onSelectBuilding={handleBuildingPick}
               onSelectFacility={handleFacilityFavoriteSelect}
             />
           )}
@@ -1689,7 +1821,10 @@ export default function Map() {
             />
           )}
           {!isMobile && <FontScaleControl />}
-          <FeedbackButton />
+          <FeedbackButton
+            ref={feedbackButtonRef}
+            onOpen={() => openFeedback(null)}
+          />
         </div>
       </div>
 
@@ -1734,6 +1869,11 @@ export default function Map() {
           onClose={guide.end}
         />
       )}
+      <FeedbackDialog
+        {...feedback}
+        restoreFallbackRef={feedbackButtonRef}
+        onClose={() => setFeedback(({ target }) => ({ open: false, target }))}
+      />
       {toast && (
         <Toast
           message={toast.message}
