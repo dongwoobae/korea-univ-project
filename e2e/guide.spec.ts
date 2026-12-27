@@ -161,6 +161,38 @@ test.describe("첫 방문 가이드", () => {
       await expect(card(page)).toHaveCount(0);
     });
 
+  test("처음에는 막과 카드가 함께 뜨고, 단계가 바뀌는 동안 막은 그대로다", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const frames: string[] = [];
+      Object.assign(window, { guideFrames: frames });
+      const record = () => {
+        requestAnimationFrame(record);
+        const card = document.querySelector<HTMLElement>(".ku-guide-card");
+        if (!card) return;
+        const shade = document.querySelector(".ku-guide-shade path");
+        const frame = `막 ${shade ? "있음" : "없음"}, 카드 ${card.dataset.shown === "true" ? "보임" : "숨김"}`;
+        if (frame !== frames.at(-1)) frames.push(frame);
+      };
+      requestAnimationFrame(record);
+    });
+    const frames = () =>
+      page.evaluate(
+        () => (window as unknown as { guideFrames: string[] }).guideFrames,
+      );
+    await openMap(page, MOBILE);
+    await expectStep(page, "1 / 4", "경사도 보기");
+    // 막이 먼저 뜨면 화면이 두 번 바뀌어 깜빡여 보인다
+    await expect
+      .poll(frames)
+      .toEqual(["막 없음, 카드 숨김", "막 있음, 카드 보임"]);
+
+    await next(page).click();
+    await expectStep(page, "2 / 4", "배리어프리 시설 고르기");
+    expect((await frames()).slice(1)).not.toContain("막 없음, 카드 숨김");
+  });
+
   test("다녀간 흔적이 있는 브라우저에는 뜨지 않는다", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("ku_map_lang", "ko"));
     await openMap(page, MOBILE);

@@ -145,7 +145,8 @@ export default function FirstVisitGuide({
 
   return (
     <div ref={rootRef} className="ku-guide">
-      {measured && (
+      {/* 처음에는 카드와 함께 띄운다. 막이 먼저 뜨면 화면이 두 번 바뀌어 깜빡여 보인다 */}
+      {measured && shownStep && (
         <svg className="ku-guide-shade" aria-hidden="true">
           <path
             fillRule="evenodd"
