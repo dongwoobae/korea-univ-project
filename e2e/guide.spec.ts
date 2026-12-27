@@ -223,6 +223,54 @@ test.describe("첫 방문 가이드", () => {
     );
   });
 
+  for (const [name, size] of [
+    ["모바일", MOBILE],
+    ["PC", WEB],
+  ] as const)
+    test(`${name}: 단계마다 카드는 한 번만 나타난다`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const seen: Record<string, number[]> = {};
+        Object.assign(window, { guideOpacity: seen });
+        const record = () => {
+          requestAnimationFrame(record);
+          const card = document.querySelector(".ku-guide-card");
+          if (!card) return;
+          const step = card.querySelector("h2")!.textContent!;
+          (seen[step] ??= []).push(Number(getComputedStyle(card).opacity));
+        };
+        requestAnimationFrame(record);
+      });
+      await openMap(page, size);
+      const titles = [
+        "경사도 보기",
+        "배리어프리 시설 고르기",
+        "시설 등록 요청",
+        "의견 보내기",
+      ];
+      for (const [index, title] of titles.entries()) {
+        if (index > 0) await next(page).click();
+        await expectStep(page, `${index + 1} / 4`, title);
+        await expect(card(page)).toHaveCSS("opacity", "1");
+      }
+      const seen = await page.evaluate(
+        () =>
+          (window as unknown as { guideOpacity: Record<string, number[]> })
+            .guideOpacity,
+      );
+      for (const title of titles) {
+        const opacity = seen[title];
+        // 앞 카드가 사라지는 효과가 새 카드에 걸리면 보였다 흐려졌다 다시 보인다
+        const fades = opacity.filter(
+          (value, index) => index > 0 && value < opacity[index - 1],
+        );
+        expect({ title, first: opacity[0], fades }).toEqual({
+          title,
+          first: 0,
+          fades: [],
+        });
+      }
+    });
+
   test("다시 보기에서는 불러오는 중 막이 나오지 않는다", async ({ page }) => {
     await openMap(page, WEB, {});
     await expect(
