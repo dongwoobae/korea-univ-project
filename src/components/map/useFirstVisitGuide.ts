@@ -22,6 +22,7 @@ export function useFirstVisitGuide({
   // 도중에 데이터가 바뀌어도 단계 수가 달라지지 않게 시작할 때 정한다
   const [steps, setSteps] = useState<GuideStep[] | null>(null);
   const [index, setIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
   if (open && ready && !steps) setSteps(guideSteps({ canRequest }));
   const step = (open && steps?.[index]) || null;
 
@@ -35,7 +36,14 @@ export function useFirstVisitGuide({
     step,
     index,
     total: steps?.length ?? 0,
+    /** 처음 온 사람에게 첫 카드를 보일 채비를 하는 중. 그동안 불러오는 중 막을 걷지 않아 화면이 한 번만 바뀐다 */
+    preparing: step !== null && !revealed,
+    reveal() {
+      setRevealed(true);
+    },
     start() {
+      // 다시 보기는 이미 보이는 지도 위에 뜬다
+      setRevealed(true);
       setSteps(null);
       setIndex(0);
       setOpen(true);

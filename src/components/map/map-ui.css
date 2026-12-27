@@ -1075,9 +1075,15 @@
   box-shadow: var(--ku-shadow-overlay);
   transition: opacity 0.15s ease;
 }
-/* 대상이 제자리에 설 때까지 감춘다. visibility로 숨기면 카드 안의 초점을 잃는다 */
+/* 대상이 제자리에 설 때까지 감춘다. visibility로 숨기면 카드 안의 초점을 잃는다. 단계가 바뀌면 내용과 자리가 먼저 새것이 되므로, 서서히
+   감추면 새 카드가 보였다 사라지고 다시 뜬다 */
 .ku-guide-card[data-shown="false"] {
   opacity: 0;
+  transition: none;
+}
+/* 첫 카드는 불러오는 중 막이 걷히는 그 장면에 다 보인다. 서서히 나타나면 그사이 밝은 지도가 번쩍 드러난다 */
+.ku-guide-card[data-first="true"] {
+  transition: none;
 }
 .ku-guide-card[data-centered="true"] {
   inset: 0;

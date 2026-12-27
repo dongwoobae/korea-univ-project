@@ -15,8 +15,10 @@ async function openMap(
   page: Page,
   size: { width: number; height: number },
   options: MockOptions = { firstVisit: true },
+  beforeOpen?: () => Promise<void>,
 ) {
   const state = await installMockBackend(page, options);
+  await beforeOpen?.();
   const [library] = state.buildings;
   const ring = [
     [127.0323, 37.5878],
@@ -160,6 +162,138 @@ test.describe("첫 방문 가이드", () => {
       await expect(page.locator(".ku-map-loading")).toHaveCount(0);
       await expect(card(page)).toHaveCount(0);
     });
+
+  /** 가이드에만 있는 글자("법령")의 글꼴이 카드가 생긴 뒤에야 천천히 온다. 처음 온 사람은 글꼴이 저장돼 있지 않아 늘 이렇다 */
+  async function slowGuideFont(page: Page) {
+    await page.route("**/pretendardvariable-dynamic-subset.min.css", (route) =>
+      route.fulfill({
+        contentType: "text/css",
+        body: `@font-face { font-family: "Pretendard Variable"; src: url("https://cdn.jsdelivr.net/guide-only.woff2"); unicode-range: U+B839; }`,
+      }),
+    );
+    await page.route("**/guide-only.woff2", async (route) => {
+      await new Promise((done) => setTimeout(done, 400));
+      await route.abort();
+    });
+  }
+
+  test("처음에는 불러오는 중에서 밝은 지도를 거치지 않고 가이드로 바뀌고, 단계가 바뀌는 동안 막은 그대로다", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const looks: string[] = [];
+      Object.assign(window, { guideLooks: looks });
+      const opaque = (element: Element | null) =>
+        element !== null && getComputedStyle(element).opacity === "1";
+      const record = () => {
+        requestAnimationFrame(record);
+        const card = document.querySelector(".ku-guide-card");
+        if (!card) return;
+        const shade = opaque(document.querySelector(".ku-guide-shade"));
+        const look = document.querySelector(".ku-map-loading")
+          ? "불러오는 중"
+          : !shade
+            ? "밝은 지도"
+            : !opaque(card)
+              ? "막뿐"
+              : // 보이는 카드의 글꼴이 늦게 바뀌면 카드가 두 번 뜬 것처럼 보인다
+                document.fonts.status === "loading"
+                ? "글꼴이 덜 온 가이드"
+                : "가이드";
+        if (look !== looks.at(-1)) looks.push(look);
+      };
+      requestAnimationFrame(record);
+    });
+    const looks = () =>
+      page.evaluate(
+        () => (window as unknown as { guideLooks: string[] }).guideLooks,
+      );
+    await openMap(page, MOBILE, { firstVisit: true }, () =>
+      slowGuideFont(page),
+    );
+    await expectStep(page, "1 / 4", "경사도 보기");
+    // 글꼴이 오고도 남을 시간을 둔다
+    await page.waitForTimeout(500);
+    expect(await looks()).toEqual(["불러오는 중", "가이드"]);
+
+    await next(page).click();
+    await expectStep(page, "2 / 4", "배리어프리 시설 고르기");
+    expect((await looks()).slice(1).join()).not.toMatch(
+      /불러오는 중|밝은 지도/,
+    );
+  });
+
+  for (const [name, size] of [
+    ["모바일", MOBILE],
+    ["PC", WEB],
+  ] as const)
+    test(`${name}: 단계마다 카드는 한 번만 나타난다`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const seen: Record<string, number[]> = {};
+        Object.assign(window, { guideOpacity: seen });
+        const record = () => {
+          requestAnimationFrame(record);
+          const card = document.querySelector(".ku-guide-card");
+          if (!card) return;
+          const step = card.querySelector("h2")!.textContent!;
+          (seen[step] ??= []).push(Number(getComputedStyle(card).opacity));
+        };
+        requestAnimationFrame(record);
+      });
+      await openMap(page, size);
+      const titles = [
+        "경사도 보기",
+        "배리어프리 시설 고르기",
+        "시설 등록 요청",
+        "의견 보내기",
+      ];
+      for (const [index, title] of titles.entries()) {
+        if (index > 0) await next(page).click();
+        await expectStep(page, `${index + 1} / 4`, title);
+        await expect(card(page)).toHaveCSS("opacity", "1");
+      }
+      const seen = await page.evaluate(
+        () =>
+          (window as unknown as { guideOpacity: Record<string, number[]> })
+            .guideOpacity,
+      );
+      for (const title of titles) {
+        const opacity = seen[title];
+        // 앞 카드가 사라지는 효과가 새 카드에 걸리면 보였다 흐려졌다 다시 보인다
+        const fades = opacity.filter(
+          (value, index) => index > 0 && value < opacity[index - 1],
+        );
+        expect({ title, first: opacity[0], fades }).toEqual({
+          title,
+          first: 0,
+          fades: [],
+        });
+      }
+    });
+
+  test("다시 보기에서는 불러오는 중 막이 나오지 않는다", async ({ page }) => {
+    await openMap(page, WEB, {});
+    await expect(
+      page.locator(".leaflet-overlay-pane path.leaflet-interactive"),
+    ).not.toHaveCount(0);
+    await expect(page.locator(".ku-map-loading")).toHaveCount(0);
+    await page.evaluate(() => {
+      const seen = { loading: false };
+      Object.assign(window, { guideReplay: seen });
+      new MutationObserver(() => {
+        if (document.querySelector(".ku-map-loading")) seen.loading = true;
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await page.getByRole("button", { name: "사용법 다시 보기" }).click();
+    await expectStep(page, "1 / 4", "경사도 보기");
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { guideReplay: { loading: boolean } })
+            .guideReplay.loading,
+      ),
+    ).toBe(false);
+  });
 
   test("다녀간 흔적이 있는 브라우저에는 뜨지 않는다", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("ku_map_lang", "ko"));
