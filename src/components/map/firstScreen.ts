@@ -29,10 +29,10 @@ export type ViewportKind = "portrait" | "landscape" | "web";
 const GAP = 12;
 /** 상단 시설 줄 아래. map-ui.css의 .ku-quick-bar·.ku-map-notices와 같이 바꾼다. 웹은 줄이 넘칠 때 스크롤 막대가 더 붙는다 */
 const TOP = { compact: 72, web: 80 };
-/** 왼쪽 메뉴 끝 + 12px. map-ui.css의 .ku-quick-bar 왼쪽에 줄 안쪽 여백 4px을 더한 값과 같다 */
-const WEB_LEFT = { rail: 96, expanded: 300, bar: GAP };
-/** 웹 버튼 열(20 + 이름 붙은 버튼 약 68) + 8px */
-const WEB_RIGHT = 96;
+/** 왼쪽 메뉴 끝 + 12px(펼친 패널은 18px). map-ui.css의 .ku-quick-bar 왼쪽에 줄 안쪽 여백 4px을 더한 값과 같다 */
+export const WEB_LEFT = { rail: 102, expanded: 340, bar: GAP };
+/** 웹 버튼 열(20 + 영어에서 가장 넓은 버튼 약 72) + 8px */
+export const WEB_RIGHT = 100;
 /** 가장 좁은 정보창(내용 180 + 좌우 여백과 테두리 46) */
 const MIN_POPUP_WIDTH = 226;
 /** 세로 화면에서 경사도 범례가 출처 표기 위에 차지하는 높이 + 8px */

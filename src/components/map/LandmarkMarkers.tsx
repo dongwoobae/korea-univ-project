@@ -15,7 +15,7 @@ import {
 } from "@/lib/mapIcons";
 import { LandmarkEmoji } from "./iconography";
 import MapMarker from "./MapMarker";
-import { POPUP_OPTIONS } from "./PopupInsets";
+import { clusterPadding, POPUP_OPTIONS } from "./PopupInsets";
 import { popupTitleId } from "./PopupRequests";
 
 function escapeHtml(value: string): string {
@@ -188,7 +188,7 @@ function LandmarkMarkers({
               zIndexOffset={670}
               onPress={() =>
                 map.fitBounds(bounds, {
-                  padding: [48, 48],
+                  ...clusterPadding(),
                   maxZoom: 18,
                   animate: true,
                 })

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mapPlace } from "./support/mapPlace";
 import { installMockBackend } from "./support/mockBackend";
+import { facilityToggle } from "./support/facilityToggle";
 
 // 설계: docs/specs/2026-12-25-favorites-design.md
 
@@ -56,8 +57,7 @@ const menuButton = (page: Page, name: RegExp) =>
   page
     .getByRole("navigation", { name: /지도 메뉴|Map menu/ })
     .getByRole("button", { name });
-const quick = (page: Page, name: string) =>
-  page.locator(".ku-quick-bar").getByRole("button", { name });
+const quick = facilityToggle;
 const popup = (page: Page) => page.locator(".leaflet-popup-content");
 const list = (page: Page) => page.locator("#map-favorites-panel");
 const star = (scope: Locator) =>

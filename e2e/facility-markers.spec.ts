@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installMockBackend } from "./support/mockBackend";
+import { facilityToggle } from "./support/facilityToggle";
 
 // 설계: docs/specs/2026-12-24-ux-remaining-design.md 5장
 
@@ -15,8 +16,7 @@ async function openMap(
   return state;
 }
 
-const quick = (page: Page, name: string) =>
-  page.locator(".ku-quick-bar").getByRole("button", { name });
+const quick = facilityToggle;
 const pin = (page: Page, id: string) =>
   page.locator(`[data-testid="facility-marker-${id}"]`);
 const popup = (page: Page) => page.locator(".leaflet-popup-content");

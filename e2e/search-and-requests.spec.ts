@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installMockBackend, type MockState } from "./support/mockBackend";
 import { mapPlace } from "./support/mapPlace";
+import { facilityToggle, facilityTogglesReady } from "./support/facilityToggle";
 
 // 설계: docs/specs/2026-12-27-search-empty-feedback-design.md
 
@@ -42,13 +43,12 @@ async function openMap(
     );
   await page.setViewportSize(size);
   await page.goto("/");
-  await expect(page.locator(".ku-quick-bar")).toBeVisible();
+  await facilityTogglesReady(page);
   await expect(page.locator(".ku-map-loading")).toHaveCount(0);
   return state;
 }
 
-const quick = (page: Page, name: string) =>
-  page.locator(".ku-quick-bar").getByRole("button", { name });
+const quick = facilityToggle;
 const menu = (page: Page, name: RegExp) =>
   page.locator(".ku-menu-nav").getByRole("button", { name });
 const card = (page: Page) => page.locator(".ku-missing-notice");
@@ -215,7 +215,7 @@ test.describe("없는 시설 안내", () => {
   });
 
   for (const width of [1280, 900])
-    test(`PC ${width}px: 시설 줄 아래, 왼쪽 패널 오른쪽에 있고 오류 배너와 겹치지 않는다`, async ({
+    test(`PC ${width}px: 왼쪽 패널 오른쪽에 있고 오류 배너와 겹치지 않는다`, async ({
       page,
     }) => {
       const state = await installMockBackend(page);
@@ -229,10 +229,10 @@ test.describe("없는 시설 안내", () => {
       const box = await rect(card(page));
       const error = await rect(page.locator(".ku-map-error"));
       const panel = await rect(page.locator(".ku-home-panel"));
-      const bar = await rect(page.locator(".ku-quick-bar-track"));
+      const language = await rect(page.locator(".ku-language"));
       expect(box.left).toBeGreaterThan(panel.right);
       expect(error.left).toBeGreaterThan(panel.right);
-      expect(error.top).toBeGreaterThanOrEqual(bar.bottom);
+      expect(error.top).toBeGreaterThanOrEqual(language.bottom);
       expect(box.top).toBeGreaterThanOrEqual(error.bottom);
       expect(box.right).toBeLessThanOrEqual(width);
       // 빈 자리는 지도가 눌린다
@@ -247,7 +247,7 @@ test.describe("없는 시설 안내", () => {
     });
 
   test("키보드로 켠 다음 바로 이어서 안내 카드로 간다", async ({ page }) => {
-    await openMap(page, WEB);
+    await openMap(page, WEB, { expandMapMenu: false });
     await quick(page, "휴게실").focus();
     await page.keyboard.press("Enter");
     await expect(card(page)).toBeVisible();

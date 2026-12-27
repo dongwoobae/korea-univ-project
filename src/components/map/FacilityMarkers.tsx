@@ -25,7 +25,7 @@ import { FeedbackOpener } from "./FeedbackButton";
 import MapMarker from "./MapMarker";
 import { facilityBuilding, localizedPlace } from "./facilityDisplay";
 import { facilityMarkerName } from "./markerName";
-import { POPUP_OPTIONS } from "./PopupInsets";
+import { clusterPadding, POPUP_OPTIONS } from "./PopupInsets";
 import { popupTitleId } from "./PopupRequests";
 
 // divIcon은 키별로 캐시해 참조를 유지 — 렌더마다 새 인스턴스를 만들면
@@ -199,7 +199,7 @@ function FacilityMarkers({
               zIndexOffset={520}
               onPress={() =>
                 map.fitBounds(bounds, {
-                  padding: [48, 48],
+                  ...clusterPadding(),
                   maxZoom: 18,
                   animate: true,
                 })
