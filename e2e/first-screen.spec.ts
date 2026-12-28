@@ -174,7 +174,7 @@ test.describe("시안의 첫 화면", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openMap(page);
     const panel = page.locator(".ku-home-panel");
-    await expect(quickBar(page).getByRole("button")).toHaveCount(6);
+    await expect(panel.locator("[data-code]")).toHaveCount(6);
     const mapButtons = await page
       .locator(".ku-map-actions button")
       .evaluateAll((buttons) =>
@@ -438,22 +438,22 @@ test.describe("상단 시설 줄(설계 1장)", () => {
     await expect(quickBar(page)).toBeVisible();
   });
 
-  for (const viewport of [{ width: 1024, height: 768 }])
-    test(`웹 ${viewport.width} 펼침: 상세를 열면 자리가 없어 빠지고 닫으면 돌아온다`, async ({
-      page,
-    }) => {
-      await installMockBackend(page);
-      await page.setViewportSize(viewport);
-      await openMap(page);
-      if (viewport.width === 1024) await expect(quickBar(page)).toBeVisible();
-      await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
-      await page.getByRole("option").first().click();
-      await expect(page.locator(".ku-side-panel")).toBeVisible();
-      await expect(quickBar(page)).toBeHidden();
-      await page.locator(".ku-side-close").click();
-      await expect(page.locator(".ku-side-panel")).toHaveCount(0);
-      if (viewport.width === 1024) await expect(quickBar(page)).toBeVisible();
-    });
+  test("웹 860 접힘: 상세를 열면 자리가 없어 빠지고 닫으면 돌아온다", async ({
+    page,
+  }) => {
+    await installMockBackend(page, { expandMapMenu: false });
+    await page.setViewportSize({ width: 860, height: 768 });
+    await openMap(page);
+    await expect(quickBar(page)).toBeVisible();
+    await menuButton(page, /^검색/).click();
+    await page.getByPlaceholder("건물·시설 검색").fill("중앙도서관");
+    await page.getByRole("option").first().click();
+    await expect(page.locator(".ku-side-panel")).toBeVisible();
+    await expect(quickBar(page)).toBeHidden();
+    await page.locator(".ku-side-close").click();
+    await expect(page.locator(".ku-side-panel")).toHaveCount(0);
+    await expect(quickBar(page)).toBeVisible();
+  });
 });
 
 test.describe("모바일 지도 버튼(설계 4장)", () => {

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installMockBackend } from "./support/mockBackend";
+import { facilityToggle, facilityTogglesReady } from "./support/facilityToggle";
 
 // 설계: docs/specs/2026-12-27-facility-names-and-icons-design.md
 
@@ -18,12 +19,11 @@ async function openMap(
   edit?.(state);
   await page.setViewportSize(size);
   await page.goto("/");
-  await expect(page.locator(".ku-quick-bar")).toBeVisible();
+  await facilityTogglesReady(page);
   await expect(page.locator(".ku-map-loading")).toHaveCount(0);
 }
 
-const quick = (page: Page, name: string) =>
-  page.locator(".ku-quick-bar").getByRole("button", { name });
+const quick = facilityToggle;
 const popup = (page: Page) => page.locator(".leaflet-popup-content");
 const background = (target: Locator) =>
   target.evaluate((element) => getComputedStyle(element).backgroundColor);
@@ -115,6 +115,8 @@ for (const theme of [undefined, "dark"] as const)
     expect(await background(page.locator(".ku-results-icon"))).toBe(pin);
 
     await page.setViewportSize(MOBILE);
+    await page.reload();
+    await quick(page, "경사로").click();
     await openList(page);
     const icon = page.locator(".ku-map-browse-icon");
     expect(await background(icon)).toBe(pin);

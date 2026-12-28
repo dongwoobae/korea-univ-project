@@ -1677,7 +1677,11 @@ export async function installMockBackend(
     failPhotoUploads?: number;
     failTranslations?: number;
     /** null이면 위치 권한 거부로 응답한다 */
-    currentLocation?: { latitude: number; longitude: number } | null;
+    currentLocation?: {
+      latitude: number;
+      longitude: number;
+      accuracy?: number;
+    } | null;
     /** 위치 응답을 늦춘다(ms) */
     geolocationDelayMs?: number;
     /** false면 `rpc/is_admin`이 거짓을 돌려준다 — 로그인은 되지만 관리자 목록에 없는 계정 */

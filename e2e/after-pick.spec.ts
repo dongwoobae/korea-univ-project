@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installMockBackend } from "./support/mockBackend";
+import { facilityToggle, facilityTogglesReady } from "./support/facilityToggle";
 
 // 설계: docs/specs/2026-12-22-ux-improvements-design.md 5·6장
 
@@ -9,12 +10,12 @@ test.beforeEach(async ({ page }) => {
 
 async function openMap(page: Page) {
   await page.goto("/");
-  await expect(page.locator(".ku-quick-bar")).toBeVisible();
+  await facilityTogglesReady(page);
   await expect(page.locator(".ku-map-loading")).toHaveCount(0);
 }
 
 function quick(page: Page, name: string) {
-  return page.locator(".ku-quick-bar").getByRole("button", { name });
+  return facilityToggle(page, name);
 }
 
 /** 마커도 같은 이름의 버튼이라 목록 안에서 찾는다 */

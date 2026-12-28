@@ -77,7 +77,13 @@ import FacilityMarkers from "./FacilityMarkers";
 import LandmarkMarkers from "./LandmarkMarkers";
 import SubwayMarkers from "./SubwayMarkers";
 import { LANDMARK_CATEGORY_ICON } from "./iconography";
-import PopupInsets, { currentInsets } from "./PopupInsets";
+import PopupInsets, {
+  currentInsets,
+  currentLimits,
+  flyToPlace,
+  roomPadding,
+} from "./PopupInsets";
+import { firstView } from "./mapView";
 import PopupRequests, {
   cancelPopupRequest,
   focusBack,
@@ -152,10 +158,9 @@ const TILES = {
   },
 };
 
-function BoundsController() {
+function ZoomLimits() {
   const map = useMap();
   useEffect(() => {
-    map.setMaxBounds(KU_LATLNG_BOUNDS);
     map.setMinZoom(MIN_ZOOM);
     map.setMaxZoom(MAX_ZOOM);
   }, [map]);
@@ -408,6 +413,18 @@ export default function Map() {
   const requestType = (type: LabeledType) =>
     openFeedback({ kind: "add", type });
   const menu = useMapMenu(isMobile);
+  // 만든 뒤 옮기면 화면이 한 번 튄다(docs/specs/2026-12-27-pc-layout-design.md 2.1)
+  const [initialView] = useState(() => {
+    const { layout } = menu;
+    const view =
+      layout === "bar"
+        ? { center: { lat: KU_CENTER[0], lng: KU_CENTER[1] }, zoom: 16 }
+        : firstView({
+            size: { width: window.innerWidth, height: window.innerHeight },
+            layout,
+          });
+    return { ...view, maxBounds: currentLimits(layout) };
+  });
   const { dismiss: dismissMenu, handleBreakpoint } = menu;
   const [userLocation, setUserLocation] = useState<{
     lat: number;
@@ -872,16 +889,21 @@ export default function Map() {
     });
   }
 
-  function currentDetailPadding() {
-    const kind = !isCompactViewport()
-      ? "web"
-      : isCompactLandscape()
-        ? "landscape"
-        : "portrait";
-    return detailPadding(kind, {
-      width: window.innerWidth,
-      height: window.innerHeight,
-    });
+  /** 고른 건물과 곧 열릴 상세가 겹치지 않게 비킨다 */
+  function buildingPadding(): L.FitBoundsOptions {
+    if (!isCompactViewport()) {
+      const { top, right, bottom, left } = currentInsets({ detailOpen: true });
+      return {
+        paddingTopLeft: [left, top],
+        paddingBottomRight: [right, bottom],
+      };
+    }
+    return {
+      paddingBottomRight: detailPadding(
+        isCompactLandscape() ? "landscape" : "portrait",
+        { width: window.innerWidth, height: window.innerHeight },
+      ),
+    };
   }
 
   function handleSelectById(id: number, name: string) {
@@ -905,7 +927,7 @@ export default function Map() {
       map?.fitBounds(layer.getBounds(), {
         maxZoom: 18,
         animate: true,
-        paddingBottomRight: currentDetailPadding(),
+        ...buildingPadding(),
       });
     }
     selectBuilding({ id, name });
@@ -961,9 +983,8 @@ export default function Map() {
           lng: coords.longitude,
           accuracy: coords.accuracy,
         });
-        mapToMove()?.flyTo(location, 18, {
-          animate: true,
-        });
+        const map = mapToMove();
+        if (map) flyToPlace(map, { lat: location[0], lng: location[1] });
       },
       (error) => {
         setLocating(false);
@@ -1052,7 +1073,7 @@ export default function Map() {
     mapToMove()?.fitBounds(L.latLngBounds(latlngs), {
       maxZoom: 18,
       animate: true,
-      paddingBottomRight: currentDetailPadding(),
+      ...buildingPadding(),
     });
     pickBuildingFromMenu(() => handleBuildingSelectFromSearch(feature));
   }
@@ -1064,7 +1085,7 @@ export default function Map() {
     if (document.activeElement instanceof HTMLInputElement)
       map?.getContainer().focus({ preventScroll: true });
     requestPopup(target);
-    map?.flyTo([target.lat, target.lng], 18, { animate: true });
+    if (map) flyToPlace(map, target);
   }
 
   function handleSearchLandmark(landmark: Landmark, label: string) {
@@ -1114,13 +1135,10 @@ export default function Map() {
   /** 떠 있는 버튼과 줄을 비켜 모두 들어오게 맞춘다 */
   function fitAll(bounds: L.LatLngBounds) {
     if (!bounds.isValid()) return;
-    const { top, right, bottom, left } = currentInsets();
     mapToMove()?.fitBounds(bounds, {
+      ...roomPadding(),
       maxZoom: 18,
       animate: true,
-      // 위는 마커 그림(반지름 21px 묶음)까지 비운다
-      paddingTopLeft: [left, top + 22],
-      paddingBottomRight: [right, bottom],
     });
   }
 
@@ -1216,16 +1234,14 @@ export default function Map() {
       : undefined;
   const missing = missingType && noneOnMapReason(missingType);
 
-  /** 닫으면 버튼이 사라진다. 초점을 그 종류를 켠 상단 버튼에 돌려준다 */
+  /** 닫으면 버튼이 사라진다. 초점을 그 종류를 켠 버튼에 돌려준다. 상단 줄이나 펼친 패널 가운데 보이는 쪽이다 */
   function dismissMissing() {
-    const chip = document.querySelector(
-      `.ku-quick-bar [data-code="${CSS.escape(filters.asked ?? "")}"]`,
-    );
-    if (mapRef.current)
-      focusBack(
-        chip && chip.getClientRects().length > 0 ? chip : null,
-        mapRef.current,
-      );
+    const chip = [
+      ...document.querySelectorAll(
+        `.ku-map-shell [data-code="${CSS.escape(filters.asked ?? "")}"]`,
+      ),
+    ].find((element) => element.getClientRects().length > 0);
+    if (mapRef.current) focusBack(chip, mapRef.current);
     dispatchFilters({ type: "dismissAsked" });
   }
 
@@ -1311,6 +1327,22 @@ export default function Map() {
       {t("guideReplay")}
     </button>
   );
+  // 위성·명소·다크모드는 모바일에서 필터 창과 아래 메뉴에 있다(docs/specs/2026-12-23-ux-mockup-match-design.md 3장)
+  const locateButton = (
+    <button
+      className="ku-map-action ku-map-action--labeled"
+      type="button"
+      onClick={locateUser}
+      title={t("myLocation")}
+      aria-label={t("myLocation")}
+      disabled={locating}
+      data-locating={locating}
+      aria-busy={locating}
+    >
+      <LocateFixed size={19} aria-hidden="true" />
+      <span className="ku-map-action-label">{t("myLocationLabel")}</span>
+    </button>
+  );
   const searchProps = {
     geoData,
     landmarks,
@@ -1345,10 +1377,8 @@ export default function Map() {
       )}
 
       <MapContainer
-        center={KU_CENTER}
-        zoom={16}
+        {...initialView}
         style={{ width: "100%", height: "100%" }}
-        maxBounds={KU_LATLNG_BOUNDS}
         maxBoundsViscosity={0.7}
         ref={mapRef}
         zoomControl={false}
@@ -1368,7 +1398,7 @@ export default function Map() {
           subdomains={TILES[tileMode].subdomains}
           maxZoom={19}
         />
-        <BoundsController />
+        <ZoomLimits />
         <MapViewportObserver onChange={handleViewport} />
         <MapPressCloser onPress={dismissMenu} />
         <PopupRequests />
@@ -1516,7 +1546,8 @@ export default function Map() {
           onExit={exitOnlyFavorites}
         />
       )}
-      {quickBarReady && !favoritesOnly && (
+      {/* 펼친 웹 패널에는 같은 시설 칸이 있다(docs/specs/2026-12-27-pc-layout-design.md 1장) */}
+      {quickBarReady && !favoritesOnly && layout !== "expanded" && (
         <FacilityQuickBar
           types={facilityTypes}
           activeTypes={activeTypes}
@@ -1754,73 +1785,68 @@ export default function Map() {
           <SlopeButton active={showSlope} onToggle={toggleSlope} />
           {/* 세로 좁은 화면은 열 위쪽 — 아래쪽은 경사도 범례와 높이가 겹친다(docs/specs/2026-10-28-font-scale-design.md 1.2) */}
           {isMobile && <FontScaleControl />}
-          <button
-            className="ku-map-action ku-map-action--labeled"
-            type="button"
-            onClick={locateUser}
-            title={t("myLocation")}
-            aria-label={t("myLocation")}
-            disabled={locating}
-            data-locating={locating}
-            aria-busy={locating}
-          >
-            <LocateFixed size={19} aria-hidden="true" />
-            <span className="ku-map-action-label">{t("myLocationLabel")}</span>
-          </button>
-          {/* 모바일은 필터 창에 있다(docs/specs/2026-12-23-ux-mockup-match-design.md 3장) */}
-          {!isMobile && (
+          {isMobile ? (
+            locateButton
+          ) : (
             <>
-              <button
-                className="ku-map-action ku-map-action--labeled"
-                type="button"
-                onClick={() =>
-                  setTileMode((mode) =>
-                    mode === "street" ? "satellite" : "street",
-                  )
-                }
-                title={
-                  tileMode === "street"
-                    ? t("tileToSatellite")
-                    : t("tileToStreet")
-                }
-                aria-label={
-                  tileMode === "street"
-                    ? t("tileToSatellite")
-                    : t("tileToStreet")
-                }
-              >
-                {tileMode === "street" ? (
-                  <Satellite size={19} aria-hidden="true" />
-                ) : (
-                  <MapIcon size={19} aria-hidden="true" />
+              <div className="ku-map-group">
+                {locateButton}
+                <button
+                  className="ku-map-action ku-map-action--labeled"
+                  type="button"
+                  onClick={() =>
+                    setTileMode((mode) =>
+                      mode === "street" ? "satellite" : "street",
+                    )
+                  }
+                  title={
+                    tileMode === "street"
+                      ? t("tileToSatellite")
+                      : t("tileToStreet")
+                  }
+                  aria-label={
+                    tileMode === "street"
+                      ? t("tileToSatellite")
+                      : t("tileToStreet")
+                  }
+                >
+                  {tileMode === "street" ? (
+                    <Satellite size={19} aria-hidden="true" />
+                  ) : (
+                    <MapIcon size={19} aria-hidden="true" />
+                  )}
+                  <span className="ku-map-action-label">
+                    {tileMode === "street"
+                      ? t("tileSatellite")
+                      : t("tileStreet")}
+                  </span>
+                </button>
+                <button
+                  className="ku-map-action ku-map-action--labeled"
+                  type="button"
+                  onClick={toggleLandmarks}
+                  aria-pressed={showLandmarks}
+                  title={t("landmarkToggle")}
+                  aria-label={t("landmarkToggle")}
+                >
+                  <LANDMARK_CATEGORY_ICON size={19} aria-hidden="true" />
+                  <span className="ku-map-action-label">
+                    {t("landmarkToggle")}
+                  </span>
+                </button>
+              </div>
+              <div className="ku-map-group">
+                {layout === "expanded" && (
+                  <ThemeToggleButton
+                    className="ku-map-action ku-map-action--labeled"
+                    labelClassName="ku-map-action-label"
+                    iconSize={19}
+                  />
                 )}
-                <span className="ku-map-action-label">
-                  {tileMode === "street" ? t("tileSatellite") : t("tileStreet")}
-                </span>
-              </button>
-              <button
-                className="ku-map-action ku-map-action--labeled"
-                type="button"
-                onClick={toggleLandmarks}
-                aria-pressed={showLandmarks}
-                title={t("landmarkToggle")}
-                aria-label={t("landmarkToggle")}
-              >
-                <LANDMARK_CATEGORY_ICON size={19} aria-hidden="true" />
-                <span className="ku-map-action-label">
-                  {t("landmarkToggle")}
-                </span>
-              </button>
+                <FontScaleControl />
+              </div>
             </>
           )}
-          {layout === "expanded" && (
-            <ThemeToggleButton
-              className="ku-map-action ku-map-action--labeled"
-              labelClassName="ku-map-action-label"
-              iconSize={19}
-            />
-          )}
-          {!isMobile && <FontScaleControl />}
           <FeedbackButton
             ref={feedbackButtonRef}
             onOpen={() => openFeedback(null)}

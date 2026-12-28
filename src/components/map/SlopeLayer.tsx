@@ -118,14 +118,7 @@ export default function SlopeLayer({
               </strong>
               <div>{route.name}</div>
               {route.note?.trim() && (
-                <div
-                  style={{
-                    color: "var(--ku-text-3)",
-                    fontSize: scaledFontSize(11),
-                  }}
-                >
-                  {route.note}
-                </div>
+                <div className="ku-slope-popup-note">{route.note}</div>
               )}
             </div>
           </Popup>
@@ -151,12 +144,7 @@ export default function SlopeLayer({
                 <strong>{formatPercent(degToPercent(point.slope))}</strong> (
                 {formatDeg(point.slope)})
               </div>
-              <div
-                style={{
-                  color: "var(--ku-text-3)",
-                  fontSize: scaledFontSize(11),
-                }}
-              >
+              <div className="ku-slope-popup-note">
                 {t("slopeDistance").replace("{n}", String(point.distance))}
               </div>
             </div>

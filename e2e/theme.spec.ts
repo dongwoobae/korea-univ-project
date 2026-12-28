@@ -206,6 +206,8 @@ test.describe("다크 모드 — 공개 지도", () => {
     await page.locator('[data-testid^="landmark-marker-"]').first().click();
     await expect(page.locator(".leaflet-popup")).toBeVisible();
     await check("명소 팝업", ".leaflet-popup");
+    // 정보창을 화면에 맞추느라 지도가 미끄러지는 동안 누르면 닫기를 비켜 누른다
+    await expect(page.locator(".leaflet-pan-anim")).toHaveCount(0);
     await page.locator(".leaflet-popup-close-button").click();
     await expect(page.locator(".leaflet-popup")).toHaveCount(0);
     await page.locator('.leaflet-overlay-pane path[stroke="#8BC34A"]').click();
@@ -242,7 +244,10 @@ test.describe("시설 버튼의 색", () => {
     test(`관리자가 고를 수 있는 색 10개를 모두 켜도 이름이 읽힌다(${theme ?? "light"})`, async ({
       page,
     }) => {
-      const state = await installMockBackend(page, { theme });
+      const state = await installMockBackend(page, {
+        theme,
+        expandMapMenu: false,
+      });
       const [first] = state.facilityTypes;
       state.facilityTypes.splice(
         0,
@@ -256,6 +261,7 @@ test.describe("시설 버튼의 색", () => {
         })),
       );
       await page.goto("/");
+      await page.getByRole("button", { name: "필터", exact: true }).click();
       await page
         .getByRole("button", { name: "배리어프리 시설 전체 선택" })
         .click();

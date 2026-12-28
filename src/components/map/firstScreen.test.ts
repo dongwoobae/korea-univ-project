@@ -68,7 +68,7 @@ describe("정보창 여백", () => {
         detailOpen: true,
         size: { width: 820, height: 1000 },
       },
-      { top: 80, right: 436, bottom: 20, left: 12 },
+      { top: 80, right: 440, bottom: 20, left: 12 },
     ],
     [
       "세로에서 상세 시트가 열리면 그 위다",
@@ -98,12 +98,12 @@ describe("정보창 여백", () => {
     [
       "웹 접힌 줄",
       { kind: "web", layout: "rail", detailOpen: false, size: laptop },
-      { top: 80, right: 96, bottom: 20, left: 96 },
+      { top: 80, right: 100, bottom: 20, left: 102 },
     ],
     [
       "웹 펼침에서 상세가 열리면 그 폭만큼 더 비킨다",
       { kind: "web", layout: "expanded", detailOpen: true, size: laptop },
-      { top: 80, right: 436, bottom: 20, left: 300 },
+      { top: 80, right: 440, bottom: 20, left: 340 },
     ],
   ] as const)("%s", (_name, input, expected) => {
     expect(popupInsets({ legendOpen: false, ...input })).toEqual(expected);
