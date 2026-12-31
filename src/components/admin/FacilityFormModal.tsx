@@ -10,6 +10,7 @@ import { inferCampusFromPoint } from "@/lib/campusGeometry";
 import { buildFacilityPayload, saveFacility } from "@/lib/facilitySave";
 import { facilityFormFromRow } from "@/lib/facilityWorkspace";
 import { useCampusBoundaries } from "@/lib/useCampusBoundaries";
+import { useCurrentPosition } from "@/lib/useCurrentPosition";
 import { useModalFocus } from "@/lib/useModalFocus";
 import { color } from "@/lib/theme";
 import FacilityFields, {
@@ -44,6 +45,7 @@ export default function FacilityFormModal({
   const [form, setForm] = useState<FacilityFieldValues>(() =>
     facilityFormFromRow(facility),
   );
+  const { locate } = useCurrentPosition(`${form.lat},${form.lng}`);
   const [saving, setSaving] = useState(false);
   const [locationMissing, setLocationMissing] = useState(false);
   const locationMapRef = useRef<HTMLDivElement>(null);
@@ -67,17 +69,16 @@ export default function FacilityFormModal({
       showToast("현재 위치를 사용할 수 없는 브라우저입니다.", "error");
       return;
     }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
+    locate(
+      (lat, lng) => {
         setForm((previous) => ({
           ...previous,
-          lat: coords.latitude.toFixed(7),
-          lng: coords.longitude.toFixed(7),
+          lat: lat.toFixed(7),
+          lng: lng.toFixed(7),
         }));
         showToast("현재 위치를 지도에 표시했어요.");
       },
       () => showToast("위치 권한을 확인해 주세요.", "error"),
-      { enableHighAccuracy: true, timeout: 10000 },
     );
   }
 
@@ -206,6 +207,7 @@ export default function FacilityFormModal({
           <div className="ku-facility-modal-actions">
             <button
               onClick={onClose}
+              disabled={saving}
               style={{
                 flex: 1,
                 padding: "10px",
@@ -213,7 +215,8 @@ export default function FacilityFormModal({
                 border: "1px solid #ddd",
                 borderRadius: "var(--ku-radius)",
                 fontSize: 13,
-                cursor: "pointer",
+                cursor: saving ? "not-allowed" : "pointer",
+                opacity: saving ? 0.65 : 1,
               }}
             >
               취소

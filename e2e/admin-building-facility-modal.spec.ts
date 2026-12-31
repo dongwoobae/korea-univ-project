@@ -73,4 +73,47 @@ test.describe("건물 상세 시설 추가", () => {
       lng: expect.any(Number),
     });
   });
+
+  test("늦게 온 현 위치는 직접 찍은 위치를 덮지 않고, 저장하는 동안은 취소할 수 없다", async ({
+    page,
+  }) => {
+    await installMockBackend(page, {
+      authenticated: true,
+      geolocationDelayMs: 1000,
+    });
+    let finishTranslation = () => {};
+    const translating = new Promise<void>(
+      (resolve) => (finishTranslation = resolve),
+    );
+    await page.route("**/api/translate-facility", async (route) => {
+      await translating;
+      await route.fallback();
+    });
+    await page.goto("/admin/buildings/1");
+    await page.getByRole("button", { name: "+ 시설 추가" }).click();
+    const dialog = page.getByRole("dialog", { name: "시설 추가" });
+    await dialog.getByLabel("시설 유형 *").selectOption("elevator");
+    const map = dialog.locator(".leaflet-container");
+    const picked = dialog.getByText(/^선택된 위치:/);
+
+    // 지도 아래 버튼과 지도 안의 버튼이 따로 위치를 묻는다
+    for (const [button, x] of [
+      [dialog.getByRole("button", { name: "현 위치로 찍기" }), 150],
+      [dialog.getByTitle("현재 위치로 이동"), 250],
+    ] as const) {
+      await button.click();
+      await map.click({ position: { x, y: 100 } });
+      const before = await picked.innerText();
+      await page.waitForTimeout(1200);
+      await expect(picked).toHaveText(before);
+    }
+
+    const cancel = dialog.getByRole("button", { name: "취소" });
+    await expect(cancel).toBeEnabled();
+    await dialog.getByRole("button", { name: "저장" }).click();
+    await expect(dialog.getByText("저장 중...")).toBeVisible();
+    await expect(cancel).toBeDisabled();
+    finishTranslation();
+    await expect(dialog).toHaveCount(0);
+  });
 });

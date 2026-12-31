@@ -101,12 +101,16 @@ export default function FacilityDetailPanel({
       owner,
       position:
         Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null,
-      setPosition: ([nextLat, nextLng]) =>
+      setPosition: ([nextLat, nextLng]) => {
+        // 직접 찍은 뒤에 온 현재 위치는 버린다
+        locateRequestRef.current += 1;
+        setLocating(false);
         setForm((previous) => ({
           ...previous,
           lat: nextLat.toFixed(7),
           lng: nextLng.toFixed(7),
-        })),
+        }));
+      },
       saving,
     });
   }, [owner, form.lat, form.lng, saving]);
