@@ -1393,6 +1393,8 @@ async function handleApi(route: Route, state: MockState, url: URL) {
       fields: Row;
       photoIds: string[];
     };
+    if (fields.lat == null || fields.lng == null)
+      return json(route, { error: "지도에서 위치를 찍어 주세요" }, 400);
     const facilityId = `f-approved-${requestId.slice(-4)}`;
     state.facilities.push({
       id: facilityId,

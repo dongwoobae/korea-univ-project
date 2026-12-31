@@ -15,13 +15,15 @@ export default function LocationRequiredModal({
 }) {
   function close() {
     onClose();
-    // 모달은 닫히며 초점을 저장 버튼으로 돌려놓는다. 그다음에 옮겨야 지도에 남는다
+    // 모달은 닫히며 초점을 연 버튼으로 돌려놓는다. 그다음에 옮겨야 지도에 남는다
     requestAnimationFrame(() => {
       const frame = mapRef?.current;
-      frame?.scrollIntoView({ block: "center" });
-      frame
-        ?.querySelector<HTMLElement>(".leaflet-container")
-        ?.focus({ preventScroll: true });
+      if (!frame) return;
+      frame.scrollIntoView({ block: "center" });
+      // 지도는 따로 불러와 아직 없을 수 있다. 그때는 지도가 들어올 자리에 둔다
+      const map = frame.querySelector<HTMLElement>(".leaflet-container");
+      if (!map) frame.tabIndex = -1;
+      (map ?? frame).focus({ preventScroll: true });
     });
   }
 
