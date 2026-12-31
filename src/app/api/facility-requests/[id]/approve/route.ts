@@ -42,6 +42,8 @@ export async function POST(
   } | null;
   const fields = parseFacilityFields(body?.fields);
   if (!fields) return badRequest("입력값을 확인해 주세요");
+  if (fields.lat === null || fields.lng === null)
+    return badRequest("지도에서 위치를 찍어 주세요");
   const photoIds = body?.photoIds;
   if (
     !Array.isArray(photoIds) ||

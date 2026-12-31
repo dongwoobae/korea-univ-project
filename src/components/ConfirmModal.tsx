@@ -8,6 +8,8 @@ interface ConfirmModalProps {
   description?: string;
   confirmLabel?: string;
   confirmColor?: string;
+  /** 할 수 있는 일이 하나뿐인 알림이면 끈다. Esc와 배경은 그대로 onCancel을 부른다 */
+  showCancel?: boolean;
   pending?: boolean;
   pendingLabel?: string;
   onConfirm: () => void | Promise<void>;
@@ -19,6 +21,7 @@ export default function ConfirmModal({
   description,
   confirmLabel = "삭제",
   confirmColor = "#DC2626",
+  showCancel = true,
   pending = false,
   pendingLabel = "처리 중...",
   onConfirm,
@@ -69,6 +72,8 @@ export default function ConfirmModal({
           padding: 24,
           width: 320,
           boxShadow: "var(--ku-shadow-overlay)",
+          wordBreak: "keep-all",
+          overflowWrap: "anywhere",
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -101,24 +106,26 @@ export default function ConfirmModal({
           className="ku-admin-confirm-actions"
           style={{ display: "flex", gap: 8 }}
         >
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            style={{
-              flex: 1,
-              padding: "10px",
-              background: "none",
-              border: "1px solid #ddd",
-              borderRadius: "var(--ku-radius)",
-              fontSize: 13,
-              cursor: busy ? "not-allowed" : "pointer",
-              color: "#555",
-              opacity: busy ? 0.65 : 1,
-            }}
-          >
-            취소
-          </button>
+          {showCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={busy}
+              style={{
+                flex: 1,
+                padding: "10px",
+                background: "none",
+                border: "1px solid #ddd",
+                borderRadius: "var(--ku-radius)",
+                fontSize: 13,
+                cursor: busy ? "not-allowed" : "pointer",
+                color: "#555",
+                opacity: busy ? 0.65 : 1,
+              }}
+            >
+              취소
+            </button>
+          )}
           <button
             type="button"
             onClick={handleConfirm}

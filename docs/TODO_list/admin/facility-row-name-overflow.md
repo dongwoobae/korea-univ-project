@@ -1,7 +1,7 @@
 # 긴 시설명이 행 높이를 깨뜨린다
 
 시설 행의 **설명**에는 말줄임 처리가 있는데 **이름**에는 없다
-(`src/app/admin/admin-ui.css:1013-1025`).
+(`src/app/admin/admin-ui.css`).
 
 ```css
 .ku-facility-row-name {

@@ -47,3 +47,10 @@ export function serverError(route: Route) {
     body: "{}",
   });
 }
+
+/** 위치 없이 저장하려 할 때의 알림(`LocationRequiredModal`) */
+export function locationNotice(page: Page) {
+  return page.getByRole("dialog", {
+    name: "학생들이 확인할 수 있는 위치를 찍어 주세요",
+  });
+}

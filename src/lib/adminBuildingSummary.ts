@@ -8,12 +8,17 @@ export interface AdminBuildingSummary {
   translation_needed_count: number;
   /** 번역이 필요한 시설을 가진 **건물** 수 (클릭 필터가 거르는 대상) */
   translation_needed_building_count: number;
+  /** 위치가 없는 **시설** 수 */
+  unplaced_facility_count: number;
+  /** 위치가 없는 시설을 가진 **건물** 수 (클릭 필터가 거르는 대상) */
+  unplaced_facility_building_count: number;
 }
 
 export type AdminBuildingFlagKey =
   | "missing_facility"
   | "missing_photo"
   | "missing_location"
+  | "unplaced_facility"
   | "stale_update"
   | "translation_needed";
 
@@ -21,7 +26,8 @@ export const ADMIN_BUILDING_FLAG_LABELS: Record<AdminBuildingFlagKey, string> =
   {
     missing_facility: "시설 정보 없음",
     missing_photo: "사진 없음",
-    missing_location: "위치 없음",
+    missing_location: "건물 위치 없음",
+    unplaced_facility: "시설 위치 미등록",
     stale_update: "갱신일 오래됨",
     translation_needed: "번역 필요",
   };
@@ -35,7 +41,7 @@ export interface AdminSummaryItem {
   id: string;
   label: string;
   description: string;
-  /** 카드에 표시할 값. 카드마다 표시 방식이 다를 수 있다. */
+  /** 카드에 표시할 값. 시설을 세는 필터 카드는 필터가 거르는 건물 수도 함께 보인다. */
   parts: (summary: AdminBuildingSummary) => AdminSummaryPart[];
   /** 0보다 크면 경고 강조 */
   warningValue: (summary: AdminBuildingSummary) => number;
@@ -76,6 +82,17 @@ export const ADMIN_SUMMARY_ITEMS: AdminSummaryItem[] = [
     flag: "missing_location",
   },
   {
+    id: "unplaced_facility",
+    label: ADMIN_BUILDING_FLAG_LABELS.unplaced_facility,
+    description: "위치가 없어 지도에 나오지 않는 시설 · 그 시설을 가진 건물",
+    parts: (summary) => [
+      { prefix: "시설", value: summary.unplaced_facility_count },
+      { prefix: "건물", value: summary.unplaced_facility_building_count },
+    ],
+    warningValue: (summary) => summary.unplaced_facility_count,
+    flag: "unplaced_facility",
+  },
+  {
     id: "stale_update",
     label: ADMIN_BUILDING_FLAG_LABELS.stale_update,
     description: "갱신일이 없거나 1년 이상 지난 공개 건물",
@@ -84,8 +101,6 @@ export const ADMIN_SUMMARY_ITEMS: AdminSummaryItem[] = [
     flag: "stale_update",
   },
   {
-    // 이 카드만 두 숫자를 갖는다. 카드가 세는 것은 시설이지만 클릭 필터는
-    // 건물을 거르므로, 걸러지는 대상이 카드에서 바로 읽혀야 한다.
     id: "translation_needed",
     label: ADMIN_BUILDING_FLAG_LABELS.translation_needed,
     description: "번역 대기 또는 실패 상태인 시설 · 그 시설을 가진 건물",

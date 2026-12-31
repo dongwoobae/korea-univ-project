@@ -1,6 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installMockBackend, type MockState } from "./support/mockBackend";
-import { leaveDialog, adminNav } from "./support/adminWorkspace";
+import {
+  leaveDialog,
+  adminNav,
+  locationNotice,
+} from "./support/adminWorkspace";
 
 type ColumnName = "신규" | "확인 중" | "처리 완료";
 
@@ -176,6 +180,39 @@ test.describe("제보함 — 등록 요청 드로어", () => {
     await expect(cards(page, "신규")).toHaveCount(0);
     await expect(column(page, "신규").getByText("비어 있어요")).toBeVisible();
     await expect(cards(page, "처리 완료")).toHaveCount(2);
+  });
+
+  test("R2: 위치 없는 요청은 위치를 찍어야 승인되고, 고치던 값은 남는다", async ({
+    page,
+  }) => {
+    const state = await installMockBackend(page, { authenticated: true });
+    seedRequests(state);
+    Object.assign(state.facilityRequests[0], { lat: null, lng: null });
+    const drawer = await openFirstNew(page);
+    await drawer.getByLabel("층 정보 (선택)").fill("4층");
+    const approve = drawer.getByRole("button", { name: "승인하고 등록" });
+    await approve.click();
+
+    const notice = locationNotice(page);
+    await expect(notice).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(notice).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    expect(state.facilityRequests[0].status).toBe("new");
+
+    await drawer.locator(".leaflet-container").click();
+    await approve.click();
+    await expect(drawer.getByText("승인되어 시설로 등록됐어요")).toBeVisible();
+    expect(
+      state.facilities.find((facility) =>
+        String(facility.id).startsWith("f-approved"),
+      ),
+    ).toMatchObject({
+      floor_info: "4층",
+      lat: expect.any(Number),
+      lng: expect.any(Number),
+    });
   });
 
   test("R3: 거절은 인라인 확인을 거치고, Esc 한 번은 확인만 취소하며, 거절된 요청은 읽기 전용으로 열린다", async ({

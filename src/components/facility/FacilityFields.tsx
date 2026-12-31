@@ -1,7 +1,13 @@
 "use client";
 
 import { scaledFontSize } from "@/lib/fontScale";
-import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from "react";
+import type {
+  CSSProperties,
+  Dispatch,
+  ReactNode,
+  RefObject,
+  SetStateAction,
+} from "react";
 import dynamic from "next/dynamic";
 import {
   FACILITY_FIELD_LIMITS,
@@ -68,6 +74,7 @@ interface FacilityFieldsProps {
   showFloor: boolean;
   showInstalled: boolean;
   locationRequired?: boolean;
+  locationMapRef?: RefObject<HTMLDivElement | null>;
   /** false면 위치 칸(라벨·지도·footer)을 그리지 않는다. 큰 지도에서 위치를 고르는 화면이 쓴다 */
   showLocation?: boolean;
   /** 지도 아래에 붙는 내용 */
@@ -89,6 +96,7 @@ export default function FacilityFields({
   showFloor,
   showInstalled,
   locationRequired = false,
+  locationMapRef,
   showLocation = true,
   locationFooter,
   disabled = false,
@@ -167,6 +175,7 @@ export default function FacilityFields({
             {locationRequired ? " *" : ""}
           </div>
           <div
+            ref={locationMapRef}
             className="ku-facility-map-frame"
             style={{
               marginTop: 4,

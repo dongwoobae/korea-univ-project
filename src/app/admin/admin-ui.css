@@ -261,7 +261,8 @@
 }
 .ku-admin-overview {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  /* 숫자가 둘인 카드가 한 줄에 들어가게 내용만큼 나눈다 */
+  grid-template-columns: repeat(7, auto);
   gap: 8px;
   margin: 0 0 16px;
 }
@@ -1109,6 +1110,7 @@ button.ku-admin-overview-item {
   background: var(--ku-status-missing-bg);
 }
 
+.ku-facility-row-badge--unplaced,
 .ku-facility-row-badge--translation {
   border: 1px solid #f59e0b;
   color: #92400e;
