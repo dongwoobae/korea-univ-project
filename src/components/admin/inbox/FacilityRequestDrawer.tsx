@@ -19,6 +19,7 @@ import {
   useUnsavedChangesGuard,
 } from "@/components/admin/UnsavedChangesGuard";
 import { ADMIN_MOBILE_QUERY } from "@/components/admin/workspace/types";
+import LocationRequiredModal from "@/components/admin/LocationRequiredModal";
 import { useWorkspaceCloseRequest } from "@/components/admin/workspace/useWorkspaceSelection";
 import FacilityFields, {
   ADMIN_FACILITY_FIELD_LABELS,
@@ -37,6 +38,10 @@ import {
   requestLocationNote,
   type RequestLocationNote,
 } from "@/lib/facilityRequestReview";
+import {
+  FACILITY_TYPE_REQUIRED,
+  validateFacilityForm,
+} from "@/lib/facilityForm";
 import { translateFacility } from "@/lib/facilityTranslation";
 import {
   REQUEST_STATUS_LABELS,
@@ -104,6 +109,8 @@ export default function FacilityRequestDrawer({
   const [publish, setPublish] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [confirmingReject, setConfirmingReject] = useState(false);
+  const [locationMissing, setLocationMissing] = useState(false);
+  const mapRef = useRef<HTMLDivElement>(null);
   const loadedRef = useRef(false);
   const aliveRef = useRef(true);
   const rejectCancelRef = useRef<HTMLButtonElement>(null);
@@ -228,8 +235,13 @@ export default function FacilityRequestDrawer({
   }
 
   async function approve() {
-    if (!fields.facility_code) {
-      showToast("시설 유형을 선택해주세요", "warning");
+    const missing = validateFacilityForm(fields);
+    if (missing === "type") {
+      showToast(FACILITY_TYPE_REQUIRED, "warning");
+      return;
+    }
+    if (missing === "location") {
+      setLocationMissing(true);
       return;
     }
     setBusy(true);
@@ -511,132 +523,145 @@ export default function FacilityRequestDrawer({
   );
 
   return (
-    <InboxDrawer
-      titleId={titleId}
-      header={header}
-      footer={footer}
-      onRequestClose={requestDrawerClose}
-      closeOnEscape={!busy && !confirmingReject}
-      restoreFallbackRef={restoreFallbackRef}
-    >
-      {!detail ? (
-        <div className="ku-admin-empty">불러오는 중...</div>
-      ) : (
-        <>
-          <div>
-            <div className="ku-inbox-photos-head">
-              <span>제보 사진</span>
-              {!ended && detail.photos.length > 0 && (
-                <span>체크한 사진만 공개돼요</span>
-              )}
-            </div>
-            {detail.photos.length > 0 ? (
-              <ul className="ku-inbox-photos" aria-label="요청 사진">
-                {detail.photos.map((photo, index) => {
-                  const tile = photo.url ? (
-                    // 비공개 버킷의 서명 주소라 next/image 최적화를 거치지 않는다.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photo.url} alt={`요청 사진 ${index + 1}`} />
-                  ) : (
-                    <span className="ku-inbox-photo-missing">볼 수 없음</span>
-                  );
-                  if (ended) {
+    <>
+      <InboxDrawer
+        titleId={titleId}
+        header={header}
+        footer={footer}
+        onRequestClose={requestDrawerClose}
+        closeOnEscape={!busy && !confirmingReject}
+        restoreFallbackRef={restoreFallbackRef}
+      >
+        {!detail ? (
+          <div className="ku-admin-empty">불러오는 중...</div>
+        ) : (
+          <>
+            <div>
+              <div className="ku-inbox-photos-head">
+                <span>제보 사진</span>
+                {!ended && detail.photos.length > 0 && (
+                  <span>체크한 사진만 공개돼요</span>
+                )}
+              </div>
+              {detail.photos.length > 0 ? (
+                <ul className="ku-inbox-photos" aria-label="요청 사진">
+                  {detail.photos.map((photo, index) => {
+                    const tile = photo.url ? (
+                      // 비공개 버킷의 서명 주소라 next/image 최적화를 거치지 않는다.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photo.url} alt={`요청 사진 ${index + 1}`} />
+                    ) : (
+                      <span className="ku-inbox-photo-missing">볼 수 없음</span>
+                    );
+                    if (ended) {
+                      return (
+                        <li key={photo.id}>
+                          <div className="ku-inbox-photo">{tile}</div>
+                        </li>
+                      );
+                    }
+                    const selected = publish.has(photo.id);
                     return (
                       <li key={photo.id}>
-                        <div className="ku-inbox-photo">{tile}</div>
+                        <label
+                          className="ku-inbox-photo"
+                          data-selected={selected}
+                          data-disabled={!photo.url}
+                        >
+                          {tile}
+                          <span
+                            className="ku-inbox-photo-check"
+                            aria-hidden="true"
+                          >
+                            {selected ? "✓" : ""}
+                          </span>
+                          <input
+                            type="checkbox"
+                            aria-label={`사진 ${index + 1} 공개`}
+                            checked={selected}
+                            disabled={!photo.url || busy}
+                            onChange={(event) =>
+                              setPublish((previous) => {
+                                const next = new Set(previous);
+                                if (event.target.checked) next.add(photo.id);
+                                else next.delete(photo.id);
+                                return next;
+                              })
+                            }
+                          />
+                        </label>
                       </li>
                     );
-                  }
-                  const selected = publish.has(photo.id);
-                  return (
-                    <li key={photo.id}>
-                      <label
-                        className="ku-inbox-photo"
-                        data-selected={selected}
-                        data-disabled={!photo.url}
-                      >
-                        {tile}
-                        <span
-                          className="ku-inbox-photo-check"
-                          aria-hidden="true"
-                        >
-                          {selected ? "✓" : ""}
-                        </span>
-                        <input
-                          type="checkbox"
-                          aria-label={`사진 ${index + 1} 공개`}
-                          checked={selected}
-                          disabled={!photo.url || busy}
-                          onChange={(event) =>
-                            setPublish((previous) => {
-                              const next = new Set(previous);
-                              if (event.target.checked) next.add(photo.id);
-                              else next.delete(photo.id);
-                              return next;
-                            })
-                          }
-                        />
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <div className="ku-inbox-column-empty">첨부된 사진이 없어요</div>
+                  })}
+                </ul>
+              ) : (
+                <div className="ku-inbox-column-empty">
+                  첨부된 사진이 없어요
+                </div>
+              )}
+            </div>
+            {mobile && !ended && (
+              <div className="ku-inbox-mobile-actions">
+                {statusToggle}
+                {photoNote}
+              </div>
             )}
-          </div>
-          {mobile && !ended && (
-            <div className="ku-inbox-mobile-actions">
-              {statusToggle}
-              {photoNote}
-            </div>
-          )}
-          <div className="ku-inbox-drawer-columns">
-            <div className="ku-detail-form">
-              <FacilityFields
-                idPrefix={fieldId}
-                value={fields}
-                onChange={setFields}
-                facilityTypes={facilityTypes}
-                labels={ADMIN_FACILITY_FIELD_LABELS}
-                mapCenter={center}
-                showFloor
-                showInstalled
-                showLocation={false}
-                disabled={ended || busy}
-              />
-            </div>
-            <div className="ku-inbox-drawer-location">
-              <span className="ku-detail-label">위치</span>
-              {/* Leaflet 안쪽의 z-index가 드로어 밖으로 새지 않게 이 상자가 가둔다 */}
-              <div className="ku-inbox-drawer-map">
-                <FacilityMap
-                  center={center}
-                  height={mobile ? 190 : 240}
-                  highlightId={detail.building_id}
-                  highlightColor={color.crimson600}
-                  markerPosition={
-                    fields.lat && fields.lng
-                      ? [parseFloat(fields.lat), parseFloat(fields.lng)]
-                      : null
-                  }
-                  onMapClick={(lat, lng) => {
-                    if (ended || busy) return;
-                    setFields((previous) => ({
-                      ...previous,
-                      lat: lat.toFixed(7),
-                      lng: lng.toFixed(7),
-                    }));
-                  }}
+            <div className="ku-inbox-drawer-columns">
+              <div className="ku-detail-form">
+                <FacilityFields
+                  idPrefix={fieldId}
+                  value={fields}
+                  onChange={setFields}
+                  facilityTypes={facilityTypes}
+                  labels={ADMIN_FACILITY_FIELD_LABELS}
+                  mapCenter={center}
+                  showFloor
+                  showInstalled
+                  showLocation={false}
+                  disabled={ended || busy}
                 />
               </div>
-              <span className="ku-inbox-location-note" data-tone={locationNote}>
-                {LOCATION_NOTE_TEXT[locationNote]}
-              </span>
+              <div className="ku-inbox-drawer-location">
+                <span className="ku-detail-label">위치 *</span>
+                {/* Leaflet 안쪽의 z-index가 드로어 밖으로 새지 않게 이 상자가 가둔다 */}
+                <div ref={mapRef} className="ku-inbox-drawer-map">
+                  <FacilityMap
+                    center={center}
+                    height={mobile ? 190 : 240}
+                    highlightId={detail.building_id}
+                    highlightColor={color.crimson600}
+                    markerPosition={
+                      fields.lat && fields.lng
+                        ? [parseFloat(fields.lat), parseFloat(fields.lng)]
+                        : null
+                    }
+                    onMapClick={(lat, lng) => {
+                      if (ended || busy) return;
+                      setFields((previous) => ({
+                        ...previous,
+                        lat: lat.toFixed(7),
+                        lng: lng.toFixed(7),
+                      }));
+                    }}
+                  />
+                </div>
+                <span
+                  className="ku-inbox-location-note"
+                  data-tone={locationNote}
+                >
+                  {LOCATION_NOTE_TEXT[locationNote]}
+                </span>
+              </div>
             </div>
-          </div>
-        </>
+          </>
+        )}
+      </InboxDrawer>
+      {locationMissing && (
+        <LocationRequiredModal
+          mapRef={mapRef}
+          onClose={() => setLocationMissing(false)}
+        />
       )}
-    </InboxDrawer>
+    </>
   );
 }

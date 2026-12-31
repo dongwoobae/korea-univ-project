@@ -238,6 +238,18 @@ describe("POST .../approve", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("위치가 없으면 400", async () => {
+    const { POST } = await import("./route");
+    const response = await POST(
+      ...call({ fields: { ...fields, lat: null, lng: null }, photoIds: [] }),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "지도에서 위치를 찍어 주세요",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("사진을 넷 이상 고르면 400", async () => {
     tables.facility_request_photos = ["p1", "p2", "p3", "p4"].map((id) => ({
       id,

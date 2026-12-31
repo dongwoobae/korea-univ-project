@@ -6,6 +6,7 @@ import FacilityFields, {
 } from "@/components/facility/FacilityFields";
 import FacilityPhotoManager from "@/components/admin/FacilityPhotoManager";
 import FacilityVideoModal from "@/components/admin/FacilityVideoModal";
+import LocationRequiredModal from "@/components/admin/LocationRequiredModal";
 import {
   useBusyNavigation,
   useUnsavedChanges,
@@ -24,7 +25,10 @@ import {
   type CampusBoundaryCollection,
 } from "@/lib/campusGeometry";
 import { deleteFacility } from "@/lib/facilityDelete";
-import { validateFacilityForm } from "@/lib/facilityForm";
+import {
+  FACILITY_TYPE_REQUIRED,
+  validateFacilityForm,
+} from "@/lib/facilityForm";
 import { buildFacilityPayload, saveFacility } from "@/lib/facilitySave";
 import { translateFacility } from "@/lib/facilityTranslation";
 import { facilityNeedsTranslation } from "@/lib/facilityTranslationState";
@@ -74,6 +78,7 @@ export default function FacilityDetailPanel({
   const [retranslating, setRetranslating] = useState(false);
   const [locating, setLocating] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
+  const [locationMissing, setLocationMissing] = useState(false);
   const locateRequestRef = useRef(0);
   const onDraftChangeRef = useRef(onDraftChange);
   const onLocatedRef = useRef(onLocated);
@@ -222,9 +227,13 @@ export default function FacilityDetailPanel({
   }
 
   async function handleSave() {
-    const invalid = validateFacilityForm(form, { standalone: true });
-    if (invalid) {
-      showToast(invalid, "warning");
+    const missing = validateFacilityForm(form);
+    if (missing === "type") {
+      showToast(FACILITY_TYPE_REQUIRED, "warning");
+      return;
+    }
+    if (missing === "location") {
+      setLocationMissing(true);
       return;
     }
     // 저장 요청에 실린 좌표와 화면의 핀이 갈라지지 않게 늦은 현재 위치를 버린다(설계 2026-10-14 3.5)
@@ -431,6 +440,9 @@ export default function FacilityDetailPanel({
         <p className="ku-detail-hint">
           사진과 동영상은 저장한 뒤에 올릴 수 있어요
         </p>
+      )}
+      {locationMissing && (
+        <LocationRequiredModal onClose={() => setLocationMissing(false)} />
       )}
       {videoOpen && facility && (
         <FacilityVideoModal
