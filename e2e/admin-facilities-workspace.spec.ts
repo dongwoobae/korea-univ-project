@@ -303,6 +303,30 @@ test.describe("독립 시설 작업 화면 — 상세 패널", () => {
     });
   });
 
+  test("현 위치를 기다리는 사이 지도를 찍으면 늦게 온 위치가 덮지 않는다", async ({
+    page,
+  }) => {
+    await installMockBackend(page, {
+      authenticated: true,
+      geolocationDelayMs: 1000,
+    });
+    await page.goto("/admin/dashboard/facilities");
+    const detail = await openNewFacility(page);
+    await detail.getByRole("button", { name: "현 위치로 찍기" }).click();
+    await page.mouse.click(640, 600);
+    const coords = detail.locator(".ku-detail-coords");
+    await expect(coords).toBeVisible();
+    const picked = await coords.innerText();
+    await page.waitForTimeout(1200);
+    await expect(coords).toHaveText(picked);
+    await expect(
+      detail.getByRole("button", { name: "현 위치로 찍기" }),
+    ).toBeEnabled();
+    await expect(page.getByText("현재 위치를 지도에 표시했어요.")).toHaveCount(
+      0,
+    );
+  });
+
   test("저장과 자동 번역 실패를 나누어 알리고 재번역한다", async ({ page }) => {
     const state = await installMockBackend(page, {
       authenticated: true,

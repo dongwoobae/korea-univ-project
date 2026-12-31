@@ -20,6 +20,7 @@ import { neighborPointToLayer } from "@/lib/neighborLayer";
 import { MAP_MIN_ZOOM } from "@/lib/mapBounds";
 import { CARTO_ATTRIBUTION, getCartoTileUrl } from "@/lib/mapTiles";
 import { useColorMode } from "@/lib/useColorMode";
+import { useCurrentPosition } from "@/lib/useCurrentPosition";
 
 // 공개 등록 요청 모달의 색. 관리자 화면은 크림슨을 넘긴다(설계 2026-10-14 3.6)
 const PUBLIC_HIGHLIGHT_COLOR = "#2563EB";
@@ -76,7 +77,7 @@ export default function FacilityMap({
   const colorMode = useColorMode();
   const dark = followTheme && colorMode === "dark";
   const [map, setMap] = useState<L.Map | null>(null);
-  const [locating, setLocating] = useState(false);
+  const { locating, locate } = useCurrentPosition(String(markerPosition));
   const [buildingFeatures, setBuildingFeatures] = useState<Feature[] | null>(
     null,
   );
@@ -102,17 +103,10 @@ export default function FacilityMap({
   });
 
   function handleLocate() {
-    if (!navigator.geolocation) return;
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        map?.flyTo([coords.latitude, coords.longitude], 18);
-        onMapClickRef.current(coords.latitude, coords.longitude);
-        setLocating(false);
-      },
-      () => setLocating(false),
-      { timeout: 10000, enableHighAccuracy: true },
-    );
+    locate((lat, lng) => {
+      map?.flyTo([lat, lng], 18);
+      onMapClickRef.current(lat, lng);
+    });
   }
 
   return (

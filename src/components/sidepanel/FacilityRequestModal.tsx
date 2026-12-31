@@ -23,6 +23,7 @@ import {
 import { convertToWebP } from "@/lib/imageToWebP";
 import { useFacilityTypes } from "@/lib/facilityTypesStore";
 import type { LangCode } from "@/lib/translations";
+import { useCurrentPosition } from "@/lib/useCurrentPosition";
 import { useModalFocus } from "@/lib/useModalFocus";
 
 type SlotStatus =
@@ -78,6 +79,7 @@ export default function FacilityRequestModal({
   const [token, setToken] = useState<string | null>(null);
   const [widgetKey, setWidgetKey] = useState(0);
   const [phase, setPhase] = useState<Phase>("form");
+  const { locate } = useCurrentPosition(`${fields.lat},${fields.lng}`);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [website, setWebsite] = useState("");
   const requestRef = useRef<{ id: string; uploadToken: string } | null>(null);
@@ -158,16 +160,13 @@ export default function FacilityRequestModal({
     });
   }
 
-  function locate() {
-    navigator.geolocation?.getCurrentPosition(
-      ({ coords }) =>
-        setFields((previous) => ({
-          ...previous,
-          lat: coords.latitude.toFixed(7),
-          lng: coords.longitude.toFixed(7),
-        })),
-      () => {},
-      { enableHighAccuracy: true, timeout: 10000 },
+  function pinCurrentPosition() {
+    locate((lat, lng) =>
+      setFields((previous) => ({
+        ...previous,
+        lat: lat.toFixed(7),
+        lng: lng.toFixed(7),
+      })),
     );
   }
 
@@ -330,7 +329,7 @@ export default function FacilityRequestModal({
                 <button
                   type="button"
                   className="ku-current-location-button"
-                  onClick={locate}
+                  onClick={pinCurrentPosition}
                   disabled={phase !== "form"}
                 >
                   <span aria-hidden="true">📍</span> {t("requestLocateButton")}
