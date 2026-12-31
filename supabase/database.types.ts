@@ -590,6 +590,7 @@ export type Database = {
           missing_photo: boolean | null;
           stale_update: boolean | null;
           translation_needed: boolean | null;
+          unplaced_facility: boolean | null;
         };
         Relationships: [];
       };
@@ -628,6 +629,8 @@ export type Database = {
           stale_update_count: number;
           translation_needed_building_count: number;
           translation_needed_count: number;
+          unplaced_facility_building_count: number;
+          unplaced_facility_count: number;
         }[];
       };
       is_admin: {

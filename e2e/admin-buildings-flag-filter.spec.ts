@@ -13,7 +13,8 @@ import { installMockBackend, type MockState } from "./support/mockBackend";
 const FLAG_CARDS = [
   { label: "시설 정보 없음", expected: ["빈터", "위치없는관"] },
   { label: "사진 없음", expected: ["사진없는관", "위치없는관"] },
-  { label: "위치 없음", expected: ["위치없는관"] },
+  { label: "건물 위치 없음", expected: ["위치없는관"] },
+  { label: "시설 위치 미등록", expected: ["핀없는관"] },
   { label: "갱신일 오래됨", expected: ["오래된관"] },
   { label: "번역 필요", expected: ["번역대기관"] },
 ];
@@ -49,7 +50,12 @@ function seedFlaggedBuildings(state: MockState) {
     last_updated: "2026-07-23",
     ...overrides,
   });
-  const facility = (id: string, buildingId: number, status: string) => ({
+  const facility = (
+    id: string,
+    buildingId: number,
+    status: string,
+    overrides: Record<string, unknown> = {},
+  ) => ({
     id,
     building_id: buildingId,
     facility_code: "ramp",
@@ -63,6 +69,7 @@ function seedFlaggedBuildings(state: MockState) {
     facility_types: null,
     created_at: "2026-07-21T00:00:00Z",
     updated_at: "2026-07-22T00:00:00Z",
+    ...overrides,
   });
   const photo = (id: number, buildingId: number) => ({
     id,
@@ -81,15 +88,24 @@ function seedFlaggedBuildings(state: MockState) {
     building(4, "번역대기관", {}), // 번역 대기 시설을 가짐
     building(5, "오래된관", { last_updated: "2024-01-01" }), // 갱신일만 오래됨
     building(6, "빈터", {}), // 시설만 없음
+    building(7, "핀없는관", {}), // 위치 없는 시설 둘을 가짐
   );
   state.facilities.push(
     facility("f-complete", 1, "translated"),
     facility("f-photoless", 2, "translated"),
     facility("f-pending", 4, "pending"),
     facility("f-old", 5, "translated"),
+    facility("f-unplaced", 7, "translated", { lat: null, lng: null }),
+    facility("f-half-placed", 7, "translated", { lng: null }),
   );
   // 2·3번은 사진이 없어야 `사진 없음`에 걸린다.
-  state.photos.push(photo(1, 1), photo(4, 4), photo(5, 5), photo(6, 6));
+  state.photos.push(
+    photo(1, 1),
+    photo(4, 4),
+    photo(5, 5),
+    photo(6, 6),
+    photo(7, 7),
+  );
 }
 
 test.describe("건물 관리 경고 카드 필터", () => {
@@ -104,13 +120,13 @@ test.describe("건물 관리 경고 카드 필터", () => {
     const overview = page.getByRole("group", { name: "관리자 보완 현황" });
     const table = page.getByRole("table", { name: "건물 목록" });
     await expect(overview).toBeVisible();
-    await expect(page.getByText("총 6개 · 삭제됨 0개")).toBeVisible();
+    await expect(page.getByText("총 7개 · 삭제됨 0개")).toBeVisible();
 
     for (const { label, expected } of FLAG_CARDS) {
       const card = overview.getByRole("button", { name: new RegExp(label) });
 
       // 카드가 내건 숫자를 화면에서 그대로 읽는다. 하드코딩하면 카드와 목록이
-      // 함께 틀려도 통과한다. `번역 필요`만 두 숫자(시설·건물)를 갖는데
+      // 함께 틀려도 통과한다. 시설을 세는 카드는 두 숫자(시설·건물)를 갖는데
       // 목록이 거르는 대상은 뒤쪽(건물)이므로 마지막 part를 본다.
       const shown = Number(
         await card
@@ -137,7 +153,7 @@ test.describe("건물 관리 경고 카드 필터", () => {
       await card.click();
       await expect(card).toHaveAttribute("aria-pressed", "false");
       await expect(
-        page.getByRole("status", { name: "총 6개 중 현재 6개 표시" }),
+        page.getByRole("status", { name: "총 7개 중 현재 7개 표시" }),
       ).toBeVisible();
     }
   });

@@ -14,6 +14,8 @@ const summary: AdminBuildingSummary = {
   stale_update_count: 21,
   translation_needed_count: 12,
   translation_needed_building_count: 7,
+  unplaced_facility_count: 39,
+  unplaced_facility_building_count: 36,
 };
 
 const ok = { count: 96, error: null };
@@ -110,28 +112,30 @@ describe("resolveFlagFilter", () => {
 });
 
 describe("ADMIN_SUMMARY_ITEMS", () => {
-  it("경고 카드 5개만 flag를 갖는다", () => {
-    expect(ADMIN_SUMMARY_ITEMS.filter((item) => item.flag)).toHaveLength(5);
+  it("경고 카드 6개만 flag를 갖는다", () => {
+    expect(ADMIN_SUMMARY_ITEMS.filter((item) => item.flag)).toHaveLength(6);
     expect(
       ADMIN_SUMMARY_ITEMS.find((item) => item.id === "registered_facility")
         ?.flag,
     ).toBeUndefined();
   });
 
-  it("번역 필요 카드는 시설 수와 건물 수를 함께 보여준다", () => {
-    const item = ADMIN_SUMMARY_ITEMS.find(
-      (entry) => entry.id === "translation_needed",
-    )!;
+  it.each([
+    ["unplaced_facility", 39, 36],
+    ["translation_needed", 12, 7],
+  ])("%s 카드는 시설 수와 건물 수를 함께 보여준다", (id, count, buildings) => {
+    const item = ADMIN_SUMMARY_ITEMS.find((entry) => entry.id === id)!;
 
     expect(item.parts(summary)).toEqual([
-      { prefix: "시설", value: 12 },
-      { prefix: "건물", value: 7 },
+      { prefix: "시설", value: count },
+      { prefix: "건물", value: buildings },
     ]);
   });
 
   it("나머지 카드는 값 하나만 보여준다", () => {
     for (const item of ADMIN_SUMMARY_ITEMS) {
-      if (item.id === "translation_needed") continue;
+      if (["unplaced_facility", "translation_needed"].includes(item.id))
+        continue;
       expect(item.parts(summary)).toHaveLength(1);
     }
   });

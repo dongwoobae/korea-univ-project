@@ -568,6 +568,7 @@ const FLAG_KEYS = [
   "missing_location",
   "stale_update",
   "translation_needed",
+  "unplaced_facility",
 ] as const;
 
 /**
@@ -599,6 +600,11 @@ function buildingFlags(state: MockState): Row[] {
         (facility) =>
           facility.building_id === building.id &&
           facility.translation_status !== "translated",
+      ),
+      unplaced_facility: state.facilities.some(
+        (facility) =>
+          facility.building_id === building.id &&
+          (facility.lat == null || facility.lng == null),
       ),
     }));
 }
@@ -1013,7 +1019,7 @@ async function handleRest(route: Route, state: MockState, url: URL) {
     return writeFacilityType(route, state, url, method);
   if (name === "rpc/get_admin_building_summary") {
     // 프로덕션 함수와 같은 모양: 건물 단위 숫자는 플래그 뷰를 세고, 시설 단위
-    // 숫자(등록된 시설·번역 필요 시설)는 시설을 뷰에 조인해 센다.
+    // 숫자(등록된 시설·번역 필요 시설·위치 미등록 시설)는 시설을 뷰에 조인해 센다.
     const flags = buildingFlags(state);
     const activeIds = new Set(flags.map((flag) => flag.building_id));
     const linkedFacilities = state.facilities.filter(
@@ -1032,6 +1038,10 @@ async function handleRest(route: Route, state: MockState, url: URL) {
         (facility) => facility.translation_status !== "translated",
       ).length,
       translation_needed_building_count: countFlag("translation_needed"),
+      unplaced_facility_count: linkedFacilities.filter(
+        (facility) => facility.lat == null || facility.lng == null,
+      ).length,
+      unplaced_facility_building_count: countFlag("unplaced_facility"),
     });
   }
   if (

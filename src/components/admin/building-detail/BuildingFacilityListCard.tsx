@@ -11,11 +11,13 @@ import type { FacilityType, FacilityWithType } from "@/types/domain";
 
 const FACILITY_BADGE_LABELS: Record<FacilityBadge, string> = {
   missing: "미설치",
+  unplaced: "위치 미등록",
   translation_needed: "번역 필요",
 };
 
 const FACILITY_BADGE_CLASSES: Record<FacilityBadge, string> = {
   missing: "ku-facility-row-badge--missing",
+  unplaced: "ku-facility-row-badge--unplaced",
   translation_needed: "ku-facility-row-badge--translation",
 };
 

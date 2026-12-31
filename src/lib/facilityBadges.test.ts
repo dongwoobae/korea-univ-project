@@ -13,6 +13,8 @@ const cleanFacility = {
   floor_info_en: null,
   floor_info_zh: null,
   translation_status: "translated",
+  lat: 37.5,
+  lng: 127,
 } as const;
 
 describe("getFacilityBadges", () => {
@@ -41,13 +43,23 @@ describe("getFacilityBadges", () => {
     ]);
   });
 
-  it("둘 다 해당하면 미설치가 먼저 온다", () => {
+  it("위도나 경도가 없으면 unplaced를 붙인다", () => {
+    expect(getFacilityBadges({ ...cleanFacility, lat: null })).toEqual([
+      "unplaced",
+    ]);
+    expect(getFacilityBadges({ ...cleanFacility, lng: null })).toEqual([
+      "unplaced",
+    ]);
+  });
+
+  it("모두 해당하면 미설치, 위치 미등록, 번역 필요 순서다", () => {
     expect(
       getFacilityBadges({
         ...cleanFacility,
         is_installed: false,
+        lat: null,
         translation_status: "failed",
       }),
-    ).toEqual(["missing", "translation_needed"]);
+    ).toEqual(["missing", "unplaced", "translation_needed"]);
   });
 });
